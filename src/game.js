@@ -123,8 +123,8 @@ export class Game {
             this.ui.toast("Acil kargo · 9 saniye", "warn");
             this.audio.chime(6);
           },
-          onUrgentLost: () => {
-            this.ui.toast("Acil kargo kaçtı · seri bozuldu", "bad");
+          onUrgentLost: (ship, broken) => {
+            this.ui.toast(broken >= 2 ? "Acil kargo kaçtı · seri bozuldu" : "Acil kargo kaçtı", "bad");
             this.audio.miss();
           },
         },
