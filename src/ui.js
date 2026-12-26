@@ -1,8 +1,9 @@
 import { formatNumber, formatOne, setText } from "./core/utils.js";
 import {
-  STATIONS, STATION_KEYS, META, META_KEYS, POWERS,
+  STATIONS, STATION_KEYS, META, META_KEYS, POWERS, LIGHT_MODES,
   stationCost, metaCost, computeMods,
 } from "./game/content.js";
+import { SHIP_INFO, SHIP_ORDER } from "./world/ships.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -23,6 +24,8 @@ export class UI {
       "weatherChip", "weatherLabel", "stormMeter", "stormPct", "stormBar", "stormTime",
       "floaters", "hint", "banner", "bannerKicker", "bannerTitle", "bannerSub",
       "sheet", "sheetToggle", "toasts", "cameraToast", "flash", "upgradeCards",
+      "comboChip", "comboLabel", "comboBar", "lightChip", "lightLabel",
+      "codexList", "codexCount",
     ];
     for (const id of ids) this.el[id] = $(id);
     this.stationEls = {};
@@ -37,6 +40,7 @@ export class UI {
     this.hintTimer = 0;
     this.lastCoinsShown = -1;
     this.lastStarsShown = -1;
+    this.lastCombo = 0;
     this._cameraToastTimer = 0;
   }
 
@@ -154,6 +158,38 @@ export class UI {
     this._cameraToastTimer = setTimeout(() => this.el.cameraToast.classList.remove("show"), 1500);
   }
 
+  setCombo(combo, ratio = 0) {
+    const chip = this.el.comboChip;
+    if (!chip) return;
+    if (!(combo >= 2)) {
+      chip.classList.add("hidden");
+      this.lastCombo = 0;
+      return;
+    }
+    chip.classList.remove("hidden");
+    if (combo !== this.lastCombo) {
+      setText(this.el.comboLabel, `SERİ ×${combo}`);
+      chip.classList.remove("pop");
+      void chip.offsetWidth;
+      chip.classList.add("pop");
+      this.lastCombo = combo;
+    }
+    chip.classList.toggle("hot", combo >= 5);
+    if (this.el.comboBar) this.el.comboBar.style.width = `${Math.max(0, Math.min(1, ratio)) * 100}%`;
+  }
+
+  setLightMode(mode) {
+    const info = LIGHT_MODES[mode] || LIGHT_MODES.wide;
+    const chip = this.el.lightChip;
+    if (!chip) return;
+    setText(this.el.lightLabel, info.name.toLocaleUpperCase("tr-TR"));
+    chip.classList.toggle("focus", info === LIGHT_MODES.focus);
+    chip.title = `Işık modu: ${info.name} · ${info.hint}`;
+    chip.setAttribute("aria-label", `Işık modu: ${info.name}. Değiştirmek için dokun.`);
+    const use = chip.querySelector("use");
+    if (use) use.setAttribute("href", `#i-${info.icon}`);
+  }
+
   setMuted(muted) {
     const use = this.el.soundBtn.querySelector("use");
     use.setAttribute("href", muted ? "#i-muted" : "#i-sound");
@@ -252,7 +288,31 @@ export class UI {
 
   showWorkshop(state) {
     this.renderMeta(state);
+    this.renderCodex(state);
     this.el.workshop.classList.remove("hidden");
+  }
+
+  renderCodex(state) {
+    if (!this.el.codexList) return;
+    const codex = state.codex || {};
+    let found = 0;
+    let html = "";
+    for (const key of SHIP_ORDER) {
+      const info = SHIP_INFO[key];
+      const n = codex[key] || 0;
+      if (n > 0) found++;
+      const color = "#" + info.color.toString(16).padStart(6, "0");
+      html += `
+        <div class="codex-card ${n > 0 ? "found" : ""}">
+          <span class="codex-dot" style="--ship:${color}"><svg class="icon"><use href="#i-ship"/></svg></span>
+          <div class="codex-text">
+            <b>${n > 0 ? info.name : "???"}</b>
+            <span>${n > 0 ? `${formatNumber(n)} teslimat · ${formatNumber(info.reward)} altın` : "Henüz keşfedilmedi"}</span>
+          </div>
+        </div>`;
+    }
+    this.el.codexList.innerHTML = html;
+    setText(this.el.codexCount, `${found}/${SHIP_ORDER.length}`);
   }
 
   hideWorkshop() {
@@ -331,8 +391,10 @@ export class UI {
   /* ---------------- uçan etiketler / bildirim ---------------- */
   floater(text, screen, kind = "gold") {
     const div = document.createElement("div");
-    div.className = "floater" + (kind === "star" ? " star" : "");
-    div.innerHTML = `<svg class="icon"><use href="#i-${kind === "star" ? "star" : "coin"}"/></svg><span>${text}</span>`;
+    const extra = kind === "star" ? " star" : kind === "urgent" ? " urgent" : "";
+    div.className = "floater" + extra;
+    const icon = kind === "star" ? "star" : kind === "urgent" ? "bolt" : "coin";
+    div.innerHTML = `<svg class="icon"><use href="#i-${icon}"/></svg><span>${text}</span>`;
     div.style.left = `${screen.x + (Math.random() - 0.5) * 16}px`;
     div.style.top = `${screen.y + (Math.random() - 0.5) * 10}px`;
     this.el.floaters.appendChild(div);

@@ -3,13 +3,13 @@ import { TextureBank } from "./core/textures.js";
 import { World } from "./world/scene.js";
 import { UI } from "./ui.js";
 import { AudioEngine } from "./core/audio.js";
-import { PlaySession } from "./game/play.js";
+import { PlaySession, COMBO_TIME } from "./game/play.js";
 import { loadState, saveState, resetState } from "./core/save.js";
 import {
-  levelInfo, STATIONS, STATION_KEYS, META, META_KEYS, POWERS,
+  levelInfo, STATIONS, STATION_KEYS, META, META_KEYS, POWERS, LIGHT_MODES,
   stationCost, metaCost, rollPowers, computeMods,
 } from "./game/content.js";
-import { SHIP_INFO } from "./world/ships.js";
+import { SHIP_INFO, SHIP_ORDER } from "./world/ships.js";
 import { clamp, formatNumber, rand } from "./core/utils.js";
 
 const THEME_META = {
@@ -73,6 +73,7 @@ export class Game {
     this.ui.setWeather(THEME_META[this.info.weather]);
     this.ui.setStars(this.state.stars);
     this.ui.setCoins(this.state.coins);
+    this.ui.setLightMode(this.state.lightMode);
 
     try {
       const bank = new TextureBank({ capabilities: { getMaxAnisotropy: () => 8 } });
@@ -93,7 +94,11 @@ export class Game {
         this.audio.lightning();
       };
       this.world.fleet.onExit = (ship) => {
-        if (!ship.delivered && this.mode === "playing") this.missedShips++;
+        if (!ship.delivered && this.mode === "playing") {
+          this.missedShips++;
+          const broken = this.play?.breakCombo?.() || 0;
+          if (broken >= 3) this.ui.toast("Seri bozuldu", "bad");
+        }
       };
 
       this.play = new PlaySession({
@@ -101,7 +106,7 @@ export class Game {
         state: this.state,
         audio: this.audio,
         callbacks: {
-          onDeliver: (ship, gold, stars) => this.onDeliver(ship, gold, stars),
+          onDeliver: (ship, gold, stars, info) => this.onDeliver(ship, gold, stars, info),
           onProgress: (delivered, required) => this.ui.setProgress(delivered, required),
           onLevelCompleteSoon: (info) => this.onLevelCompleteSoon(info),
           onLevelClear: (info, stats) => this.onLevelClear(info, stats),
@@ -114,6 +119,14 @@ export class Game {
           onStormStart: () => this.onStormStart(),
           onStormEnd: (rewards, stats) => this.onStormEnd(rewards, stats),
           onStormDelivery: () => {},
+          onUrgent: () => {
+            this.ui.toast("Acil kargo · 9 saniye", "warn");
+            this.audio.chime(6);
+          },
+          onUrgentLost: () => {
+            this.ui.toast("Acil kargo kaçtı · seri bozuldu", "bad");
+            this.audio.miss();
+          },
         },
       });
 
@@ -163,6 +176,7 @@ export class Game {
     this.ui.setSheetCollapsed(false);
     this.ui.updateUpgrades(this.state);
     this.ui.setCameraMode(this.state.camera);
+    this.ui.setLightMode(this.state.lightMode);
     this.audio.setMuted(this.state.muted);
 
     this.world.setCameraMode(this.state.camera);
@@ -269,9 +283,10 @@ export class Game {
     this.ui.updateUpgrades(this.state);
     this.ui.hideHint();
     this.ui.setCameraMode(this.state.camera);
+    this.ui.setLightMode(this.state.lightMode);
     this.ui.setFlash(0);
 
-    const newShip = this.info.level <= 5 ? SHIP_INFO[this.info.featured].name : null;
+    const newShip = this.info.level <= SHIP_ORDER.length ? SHIP_INFO[this.info.featured].name : null;
     this.ui.banner(this.info, THEME_META[this.info.weather].name, newShip);
 
     this.audio.setWeather(this.info.weather);
@@ -304,18 +319,38 @@ export class Game {
   /* ============================================================
      Oynanış olayları
      ============================================================ */
-  onDeliver(ship, gold, stars) {
+  onDeliver(ship, gold, stars, info = {}) {
     const p = ship.group.position.clone();
     p.y += ship.centerY;
     const screen = this.world.projectToScreen(p);
+    const combo = info.combo || 0;
+
+    // gemi günlüğü: ilk keşifte yıldız taşı
+    if (!this.state.codex) this.state.codex = {};
+    const prevCount = this.state.codex[ship.type] || 0;
+    this.state.codex[ship.type] = prevCount + 1;
+    const discovered = prevCount === 0;
+    if (discovered) this.state.stars += 2;
+
     if (screen.visible) {
-      this.ui.floater(`+${formatNumber(gold)} Altın`, { x: clamp(screen.x, 52, this.world.viewport.width - 52), y: clamp(screen.y, 90, this.world.viewport.height - 150) }, "gold");
+      const goldText = `+${formatNumber(gold)} Altın${combo > 1 ? ` ×${combo}` : ""}`;
+      this.ui.floater(goldText, { x: clamp(screen.x, 52, this.world.viewport.width - 52), y: clamp(screen.y, 90, this.world.viewport.height - 150) }, "gold");
+      if (info.urgent) {
+        this.ui.floater("ACİL KARGO +%50", {
+          x: clamp(screen.x, 62, this.world.viewport.width - 62),
+          y: clamp(screen.y - 30, 74, this.world.viewport.height - 160),
+        }, "urgent");
+      }
       if (stars > 0) {
         this.ui.floater(`+${formatNumber(stars)} Yıldız`, {
           x: clamp(screen.x, 52, this.world.viewport.width - 52),
           y: clamp(screen.y + 26, 90, this.world.viewport.height - 140),
         }, "star");
       }
+    }
+    if (discovered) {
+      this.ui.toast(`Gemi Günlüğü · ${SHIP_INFO[ship.type].name} +2 yıldız`, "good");
+      this.audio.chime(5);
     }
     this.ui.setCoins(this.state.coins);
     this.ui.setStars(this.state.stars);
@@ -342,12 +377,13 @@ export class Game {
 
   onLevelClear(info, stats) {
     if (this.mode !== "playing") return;
-    const bonus = 35 + info.level * 15;
+    const bestCombo = stats?.bestCombo || 0;
+    const bonus = 35 + info.level * 15 + bestCombo * 5;
     this.state.coins += bonus;
     this.state.bestLevel = Math.max(this.state.bestLevel, info.level);
     saveState(this.state, true);
     this.ui.setCoins(this.state.coins);
-    this.ui.toast(`Bölüm ödülü: +${formatNumber(bonus)} altın`, "good");
+    this.ui.toast(`Bölüm ödülü: +${formatNumber(bonus)} altın${bestCombo > 1 ? ` · seri ×${bestCombo}` : ""}`, "good");
     this.audio.levelUp();
     this.play.deactivate();
     this.ui.setProgress(info.required, info.required);
@@ -548,6 +584,16 @@ export class Game {
     saveState(this.state);
   }
 
+  toggleLightMode() {
+    const next = this.state.lightMode === "focus" ? "wide" : "focus";
+    this.state.lightMode = next;
+    this.refreshMods();
+    this.ui.setLightMode(next);
+    this.ui.toast(`Işık modu: ${LIGHT_MODES[next].name} · ${LIGHT_MODES[next].hint}`, "");
+    this.audio.click();
+    saveState(this.state);
+  }
+
   toggleSound() {
     this.state.muted = !this.state.muted;
     this.audio.unlock();
@@ -617,6 +663,7 @@ export class Game {
     });
 
     ui.el.camBtn.addEventListener("click", () => this.toggleCamera());
+    ui.el.lightChip.addEventListener("click", () => this.toggleLightMode());
     ui.el.soundBtn.addEventListener("click", () => this.toggleSound());
     ui.el.menuBtn.addEventListener("click", () => this.openPause());
     ui.el.resumeBtn.addEventListener("click", () => this.resume());
@@ -784,6 +831,7 @@ export class Game {
       this.hudAcc = 0;
       this.ui.setCoins(state.coins);
       this.ui.setStars(state.stars);
+      if (this.play) this.ui.setCombo(this.play.combo, this.play.comboTimer / COMBO_TIME);
       if (this.mode === "playing" && !this.introPending && !this.info.isStorm) {
         this.ui.setProgress(this.play.delivered, this.play.required);
       }

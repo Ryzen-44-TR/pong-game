@@ -3,6 +3,7 @@ import { clamp, rand } from "../core/utils.js";
 import {
   computeMods, randomShipType, shipGold, shipStars, stormRewards,
 } from "./content.js";
+import { SHIP_INFO } from "../world/ships.js";
 
 /* ============================================================
    Oynanış: gemi üretimi, huzme isabeti, şarj, teslimat,
@@ -12,6 +13,10 @@ import {
 const GOLD = new THREE.Color(0xffc45e);
 const STAR = new THREE.Color(0x9fe8ff);
 const MIRROR = new THREE.Color(0x9fe8ff);
+const LOST = new THREE.Color(0xff7a55);
+
+export const COMBO_TIME = 6;
+export const URGENT_TIME = 9;
 
 export class PlaySession {
   constructor({ world, state, audio, callbacks }) {
@@ -50,6 +55,10 @@ export class PlaySession {
     this.stormDuration = 25;
     this.hasMirrorTarget = false;
     this.featuredSpawned = false;
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.bestComboThisLevel = 0;
+    this.urgentCount = 0;
     this.time = 0;
   }
 
@@ -95,6 +104,8 @@ export class PlaySession {
     this.active = false;
     this.clearing = false;
     this.stormStarted = false;
+    this.combo = 0;
+    this.comboTimer = 0;
     this.world.setStorm(false);
     this.world.mirrorBeam.active = false;
     this.hasMirrorTarget = false;
@@ -123,13 +134,15 @@ export class PlaySession {
         this.completed = true;
         this.active = false;
         this.world.setStorm(false);
-        this.cb.onLevelClear?.(this.info, { delivered: this.delivered });
+        this.cb.onLevelClear?.(this.info, { delivered: this.delivered, bestCombo: this.bestComboThisLevel });
       }
       return;
     }
 
     this._updateSpawning(dt);
     const lit = this._updateCharging(dt);
+    this._updateUrgent(dt);
+    this._updateCombo(dt);
 
     if (this.stormStarted) {
       this.stormTime += dt;
@@ -161,6 +174,48 @@ export class PlaySession {
     }
   }
 
+  _updateUrgent(dt) {
+    for (const ship of this.world.fleet.ships.slice()) {
+      if (!ship.urgent || ship.delivered || ship.removed) continue;
+      ship.urgentTime -= dt;
+      this.world.fleet.setUrgent(ship, Math.max(0, ship.urgentTime / ship.urgentMax));
+      if (ship.urgentTime > 0) continue;
+
+      ship.urgent = false;
+      this._center.copy(ship.group.position);
+      this._center.y += ship.centerY;
+      this.world.sparks.emit(this._center, {
+        count: 22,
+        color: LOST,
+        speed: 2.4,
+        spread: 1.2,
+        size: [0.1, 0.3],
+        life: [0.5, 1.1],
+        gravity: -0.4,
+        drag: 1.2,
+      });
+      this.world.fleet.remove(ship);
+      const broken = this.breakCombo();
+      this.cb.onUrgentLost?.(ship, broken);
+    }
+  }
+
+  _updateCombo(dt) {
+    if (this.combo <= 0) return;
+    this.comboTimer -= dt;
+    if (this.comboTimer <= 0) {
+      this.combo = 0;
+      this.comboTimer = 0;
+    }
+  }
+
+  breakCombo() {
+    const previous = this.combo;
+    this.combo = 0;
+    this.comboTimer = 0;
+    return previous;
+  }
+
   _updateSpawning(dt) {
     const maxShips = this.stormStarted ? 4 : 3;
     const alive = this.world.fleet.ships.reduce((n, s) => n + (s.delivered ? 0 : 1), 0);
@@ -190,7 +245,18 @@ export class PlaySession {
     ship.nextChime = 0.02;
     ship.litTimer = 0;
     ship.inBeam = false;
+    ship.chargeTime = (SHIP_INFO[type]?.chargeTime) || 2.5;
     this.world.fleet.setCharge(ship, 0);
+
+    // acil kargo: süresi dolan gemi kaçar, seriyi bozar
+    if (!this.info.isStorm && this.level >= 2 && type !== "whale" && Math.random() < 0.2) {
+      ship.urgent = true;
+      ship.urgentMax = URGENT_TIME;
+      ship.urgentTime = URGENT_TIME;
+      this.world.fleet.setUrgent(ship, 1);
+      this.cb.onUrgent?.(ship);
+    }
+
     this.spawnIndex++;
     return ship;
   }
@@ -223,13 +289,14 @@ export class PlaySession {
 
     let lit = false;
     const stormMul = this.stormStarted ? mods.stormFill : 1;
-    const rate = (1 / 2.5) * mods.charge * mods.beamPower * stormMul;
+    const baseRate = mods.charge * mods.beamPower * stormMul;
+    const rateFor = (ship) => baseRate / (ship.chargeTime || 2.5);
 
     for (const ship of ships) {
       if (ship.delivered || ship.removed) continue;
       if (ship === primary) {
         lit = true;
-        ship.charge = Math.min(1, ship.charge + rate * dt);
+        ship.charge = Math.min(1, ship.charge + rateFor(ship) * dt);
         ship.litTimer = 0.25;
         this.world.fleet.setCharge(ship, ship.charge);
         if (ship.nextChime === undefined) ship.nextChime = 0.02;
@@ -239,8 +306,10 @@ export class PlaySession {
         }
         if (ship.charge >= 1) this._deliver(ship);
       } else {
-        if (ship.litTimer > 0) ship.litTimer -= dt;
-        if (ship.charge > 0) {
+        // kısa bir affetme süresi: nişan titremesi şarjı hemen eritmesin
+        if (ship.litTimer > 0) {
+          ship.litTimer -= dt;
+        } else if (ship.charge > 0) {
           ship.charge = Math.max(0, ship.charge - dt * 0.045);
           this.world.fleet.setCharge(ship, ship.charge);
         }
@@ -267,7 +336,7 @@ export class PlaySession {
         this._center.copy(target.group.position);
         this._center.y += target.centerY;
         this.mirrorPos.copy(this._center);
-        target.charge = Math.min(1, target.charge + rate * dt * mods.mirrorRate);
+        target.charge = Math.min(1, target.charge + rateFor(target) * dt * mods.mirrorRate);
         target.litTimer = 0.2;
         this.world.fleet.setCharge(target, target.charge);
         if (target.charge >= 1) this._deliver(target);
@@ -301,8 +370,20 @@ export class PlaySession {
 
   _deliver(ship) {
     if (ship.delivered) return;
-    const gold = shipGold(ship.type, this.level, ship.reward, this.mods);
-    const stars = shipStars(this.level, this.mods, ship.type === "galleon");
+    const combo = Math.min(9, this.combo + 1);
+    this.combo = combo;
+    this.comboTimer = COMBO_TIME;
+    this.bestComboThisLevel = Math.max(this.bestComboThisLevel, combo);
+    this.state.bestCombo = Math.max(this.state.bestCombo || 0, combo);
+    const comboMult = 1 + (combo - 1) * 0.12;
+    let gold = Math.round(shipGold(ship.type, this.level, ship.reward, this.mods) * comboMult);
+    let stars = shipStars(this.level, this.mods, ship.type === "galleon" || ship.type === "whale");
+    const urgent = Boolean(ship.urgent);
+    if (urgent) {
+      gold = Math.round(gold * 1.5);
+      stars += 1;
+      ship.urgent = false;
+    }
     this.state.coins += gold;
     this.state.stars += stars;
     this.state.delivered += 1;
@@ -338,7 +419,7 @@ export class PlaySession {
     this.delivered += 1;
     this.audio.bell();
     if (stars > 0) this.audio.star();
-    this.cb.onDeliver?.(ship, gold, stars);
+    this.cb.onDeliver?.(ship, gold, stars, { combo, mult: comboMult, urgent });
 
     if (!this.stormStarted) {
       this.cb.onProgress?.(this.delivered, this.required);

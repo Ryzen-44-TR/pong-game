@@ -40,6 +40,29 @@ export function stationCost(key, level) {
   return Math.round((s.baseCost * Math.pow(s.growth, level)) / 10) * 10;
 }
 
+export const LIGHT_MODES = {
+  wide: {
+    name: "Geniş",
+    icon: "lens",
+    width: 1.28,
+    charge: 1,
+    power: 1,
+    gold: 1,
+    hint: "Kolay nişan · dengeli şarj",
+  },
+  focus: {
+    name: "Odak",
+    icon: "bolt",
+    width: 0.74,
+    charge: 1.32,
+    power: 1.08,
+    gold: 1.18,
+    hint: "Dar hüzme · hızlı şarj · bol altın",
+  },
+};
+
+export const LIGHT_MODE_KEYS = ["wide", "focus"];
+
 export const META = {
   lens: {
     name: "Fener Merceği",
@@ -183,12 +206,14 @@ export function computeMods(state) {
   const p = countPowers(state.powers || []);
   const st = state.stations;
   const meta = state.meta;
+  const lm = LIGHT_MODES[state.lightMode] || LIGHT_MODES.wide;
   return {
-    charge: 1 + 0.25 * (p.warm || 0) + meta.lens * 0.04,
-    width: 1 + 0.22 * (p.wide || 0) + meta.lens * 0.05 + st.fuel * 0.02,
+    lightMode: state.lightMode === "focus" ? "focus" : "wide",
+    charge: (1 + 0.25 * (p.warm || 0) + meta.lens * 0.04) * lm.charge,
+    width: (1 + 0.22 * (p.wide || 0) + meta.lens * 0.05 + st.fuel * 0.02) * lm.width,
     reach: 1 + 0.18 * (p.reach || 0) + meta.lens * 0.03,
-    beamPower: 1 + 0.2 * (p.fuel || 0) + st.fuel * 0.1 + meta.lens * 0.08,
-    gold: 1 + 0.3 * (p.parcel || 0),
+    beamPower: (1 + 0.2 * (p.fuel || 0) + st.fuel * 0.1 + meta.lens * 0.08) * lm.power,
+    gold: (1 + 0.3 * (p.parcel || 0)) * lm.gold,
     passive: (0.3 + 0.55 * st.wind) * (1 + 0.6 * (p.wind || 0) + meta.vane * 0.2),
     starBonus: (p.star || 0) + Math.ceil(meta.starPull / 2),
     mirrorRate: st.mirror > 0 || p.echo ? Math.min(1.1, 0.32 + st.mirror * 0.055 + 0.35 * (p.echo || 0)) : 0,

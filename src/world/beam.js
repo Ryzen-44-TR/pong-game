@@ -368,7 +368,7 @@ export class BeaconBeam {
     // hafif nişan yardımı — tek parmakla oynamayı rahatlatır
     if (ships && ships.length) {
       let best = null;
-      let bestAngle = 0.14;
+      let bestAngle = 0.18;
       for (const ship of ships) {
         if (ship.delivered || ship.removed) continue;
         const v = this._v.copy(ship.group.position).sub(this.origin);
@@ -379,11 +379,11 @@ export class BeaconBeam {
         const ang = Math.acos(clamp(dir.dot(v), -1, 1));
         if (ang < bestAngle) {
           bestAngle = ang;
-          best = v;
+          best = v.clone(); // v, this._v'yi paylaşıyor; kopyalamazsak son gemi kazanır
         }
       }
       if (best) {
-        dir.lerp(best, 0.4).normalize();
+        dir.lerp(best, 0.45).normalize();
       }
     }
 

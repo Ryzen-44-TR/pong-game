@@ -13,6 +13,9 @@ export function defaultState() {
     stations: { wind: 0, mirror: 0, fuel: 0 },
     meta: { lens: 0, vane: 0, starPull: 0 },
     powers: [],
+    lightMode: "wide",
+    bestCombo: 0,
+    codex: { balloon: 0, zeppelin: 0, glass: 0, starship: 0, galleon: 0, whale: 0 },
     muted: false,
     quality: "high",
     camera: "wide",
@@ -41,6 +44,14 @@ function sanitize(raw) {
   out.quality = raw.quality === "balanced" ? "balanced" : "high";
   out.camera = raw.camera === "close" ? "close" : "wide";
   out.tutorialSeen = Boolean(raw.tutorialSeen);
+  out.lightMode = raw.lightMode === "focus" ? "focus" : "wide";
+  out.bestCombo = num(raw.bestCombo, 0, 0, 999);
+  out.codex = { ...base.codex };
+  if (raw.codex && typeof raw.codex === "object") {
+    for (const key of Object.keys(out.codex)) {
+      out.codex[key] = num(raw.codex[key], 0, 0, 1000000);
+    }
+  }
   if (raw.stations && typeof raw.stations === "object") {
     out.stations.wind = num(raw.stations.wind, 0, 0, 12);
     out.stations.mirror = num(raw.stations.mirror, 0, 0, 12);

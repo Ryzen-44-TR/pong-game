@@ -28,12 +28,20 @@ dikey 9:16 sahne olarak açılır.
   ok tuşları.)
 - **Halkayı doldur:** Işığı bir geminin üzerinde tut; şarj halkası dolunca gemi
   altın ve yıldız taşı bırakır, ardından iskeleye doğru süzülür.
+- **Seriyi koru:** Gemileri 6 saniye içinde üst üste teslim edersen **seri**
+  büyür (×9'a kadar). Seri, teslimat altınını çoğaltır ve bölüm sonu bonusuna
+  eklenir. Işığı kaldırırsan veya acil kargo kaçarsa seri bozulur.
+- **Acil kargo:** Turuncu halkalı gemiler 9 saniye içinde teslim edilmeli; ödül
+  **×1,5 altın + 1 yıldız**. Süresi dolan gemi kaçar ve seriyi bozar.
+- **Işık modu:** HUD'daki mercek düğmesiyle **Geniş** (kolay nişan, geniş hüzme)
+  ve **Odak** (dar hüzme, hızlı şarj, bol altın) arasında geçiş yap.
 - **Yükselt:** Altınla Rüzgar Gülü (pasif gelir), Kristal Ayna (ikinci gemiye
   yan ışın) ve Yakıt Deposu (ışık gücü) istasyonlarını geliştir. Kartın herhangi
   bir yerine dokunmak yeterli.
 - **Yıldız Atölyesi:** Yıldız taşlarıyla kalıcı geliştirmeler al: Fener Merceği,
-  Ada Rüzgarlığı, Yıldız Çekimi.
-- **Bölümler:** İlk beş bölümde sırayla yeni bir hava gemisi, her üç bölümde
+  Ada Rüzgarlığı, Yıldız Çekimi. **Gemi Günlüğü** de burada: her gemi türünün
+  kaç kez teslim edildiğini gösterir; ilk keşif **+2 yıldız** kazandırır.
+- **Bölümler:** Altıncı bölümde **Bulut Balinası** gelir; her üç bölümde
   yeni bir hava durumu açılır. Her 5. bölümde bir güç kartı seçersin. Her 10.
   bölümde 25 saniyelik **Kara Fırtına** başlar; ışığı kesintisiz tutarak yıldız taşları ve büyük altın ödülü
   kazanırsın.
@@ -54,16 +62,18 @@ sıfırlayabilirsin.
 | `src/main.js` | Giriş: fontlar, `Game.boot()` |
 | `src/game.js` | Oyun akışı, modlar, girişler, RAF döngüsü, otomatik kalite |
 | `src/game/play.js` | Gemi üretimi, huzme isabeti, şarj/teslimat, fırtına |
-| `src/game/content.js` | İstasyonlar, kalıcı geliştirmeler, güç kartları, ekonomi |
+| `src/game/content.js` | İstasyonlar, ışık modları, kalıcı geliştirmeler, güç kartları, ekonomi |
 | `src/world/scene.js` | Sahne, ışıklar, tema geçişleri, kamera, fırtına |
 | `src/world/*.js` | Ada, gemi filosu, fener huzmesi, gökyüzü, bulut denizi, parçacıklar |
 | `src/core/*.js` | Yardımcılar, prosedürel dokular, WebAudio, kayıt |
-| `src/ui.js` | HUD, paneller, kartlar, bildirimler |
+| `src/ui.js` | HUD, seri/ışık göstergeleri, gemi günlüğü, paneller, bildirimler |
 
 - **Three.js** (r188) ile prosedürel 3B sahne; tüm dokular çalışma anında
   Canvas2D ile üretilir, harici görsel dosyası yoktur.
 - Hava durumları (gün batımı, alacakaranlık, kutup ışıkları, fırtına) arasında
   yumuşak geçiş; güneş, sis, bulut denizi ve ortam haritası birlikte değişir.
+- Seri, acil kargo ve ışık modu durumları da kayda (`lightMode`, `bestCombo`,
+  `codex`) dahil edilir.
 - WebAudio ile prosedürel rüzgar, fener uğultusu, şarj tınıları, teslimat zili
   ve gök gürültüsü.
 - FPS düşerse grafik otomatik olarak dengeli moda alınır (gölge ve bloom kapanır).

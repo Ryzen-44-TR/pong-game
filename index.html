@@ -217,6 +217,15 @@
       </div>
 
       <div class="hud-under">
+        <div id="comboChip" class="combo-chip hidden">
+          <svg class="icon"><use href="#i-bolt"/></svg>
+          <b id="comboLabel">SERİ ×2</b>
+          <span class="combo-track"><i id="comboBar"></i></span>
+        </div>
+        <button id="lightChip" class="light-chip" aria-label="Işık modunu değiştir">
+          <svg class="icon"><use href="#i-lens"/></svg>
+          <span id="lightLabel">GENİŞ</span>
+        </button>
         <div class="weather-chip" id="weatherChip">
           <svg class="icon"><use href="#i-sunset"/></svg>
           <span id="weatherLabel">Sıcak Gün Batımı</span>
@@ -340,6 +349,8 @@
           <li><span class="howto-icon"><svg class="icon"><use href="#i-hand"/></svg></span><div><b>Parmağını sürükle</b><p>Altın ışık hüzmesini döndür. Kamera değil, yalnızca fenerin ışığı hareket eder.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-ship"/></svg></span><div><b>Halkayı doldur</b><p>Işığı bir gemide tut; şarj halkası dolunca gemi altın ve yıldız bırakıp iskeleye döner.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-wind"/></svg></span><div><b>İstasyonları yükselt</b><p>Rüzgar Gülü gelir üretir, Kristal Ayna yan ışın açar, Yakıt Deposu ışığı güçlendirir.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-bolt"/></svg></span><div><b>Seriyi koru</b><p>Art arda teslimat altınını çoğaltır. Kaçan gemi ya da süresi dolan acil kargo seriyi bozar.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-lens"/></svg></span><div><b>Işık modunu seç</b><p>Geniş mod kolay nişan alır; Odak modu dar hüzmede daha hızlı şarj eder ve daha fazla altın verir.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-storm"/></svg></span><div><b>Fırtınaya hazır ol</b><p>Her 10. bölümde 25 saniyelik şimşek fırtınası başlar. Işığı kesintisiz tut, yıldız taşlarını topla.</p></div></li>
         </ul>
         <button id="howtoStart" class="btn-primary">ANLADIM</button>
@@ -356,6 +367,14 @@
         </div>
         <p class="modal-sub">Yıldız taşlarıyla yaptığın geliştirmeler kalıcıdır.</p>
         <div class="meta-list" id="metaList"></div>
+        <div class="codex">
+          <div class="codex-head">
+            <h3>GEMİ GÜNLÜĞÜ</h3>
+            <span id="codexCount">0/6</span>
+          </div>
+          <div class="codex-list" id="codexList"></div>
+          <p class="codex-note">Her gemi türünü ilk kez teslim ettiğinde +2 yıldız taşı kazanırsın.</p>
+        </div>
         <p class="workshop-note">Yıldız taşları her teslimatta ve fırtına sonunda kazanılır.</p>
       </div>
     </div>

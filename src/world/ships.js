@@ -8,14 +8,15 @@ import { rand, clamp, TAU, seeded } from "../core/utils.js";
    ============================================================ */
 
 export const SHIP_INFO = {
-  balloon: { name: "Posta Balonu", reward: 55, radius: 1.55, ring: 3.4, ringY: 0.3, color: 0xffc46b, unlock: 1 },
-  zeppelin: { name: "Bakır Zeplin", reward: 78, radius: 1.9, ring: 4.1, ringY: 0.4, color: 0xffc46b, unlock: 2 },
-  glass: { name: "Cam Kurye", reward: 96, radius: 1.7, ring: 3.8, ringY: 0.3, color: 0x9fe8ff, unlock: 3 },
-  starship: { name: "Yıldız Gemisi", reward: 122, radius: 2.0, ring: 4.3, ringY: 0.3, color: 0xffe6a0, unlock: 4 },
-  galleon: { name: "Hayalet Kalyon", reward: 170, radius: 2.2, ring: 4.6, ringY: 0.5, color: 0x9cf5d7, unlock: 5 },
+  balloon: { name: "Posta Balonu", reward: 55, radius: 1.55, ring: 3.4, ringY: 0.3, color: 0xffc46b, unlock: 1, chargeTime: 2.5 },
+  zeppelin: { name: "Bakır Zeplin", reward: 78, radius: 1.9, ring: 4.1, ringY: 0.4, color: 0xffc46b, unlock: 2, chargeTime: 2.6 },
+  glass: { name: "Cam Kurye", reward: 96, radius: 1.7, ring: 3.8, ringY: 0.3, color: 0x9fe8ff, unlock: 3, chargeTime: 2.3 },
+  starship: { name: "Yıldız Gemisi", reward: 122, radius: 2.0, ring: 4.3, ringY: 0.3, color: 0xffe6a0, unlock: 4, chargeTime: 2.8 },
+  galleon: { name: "Hayalet Kalyon", reward: 170, radius: 2.2, ring: 4.6, ringY: 0.5, color: 0x9cf5d7, unlock: 5, chargeTime: 3.1, speedMul: 0.88 },
+  whale: { name: "Bulut Balinası", reward: 260, radius: 2.9, ring: 5.8, ringY: 0.4, color: 0x9fd8e8, unlock: 6, chargeTime: 3.8, speedMul: 0.72, rare: true },
 };
 
-export const SHIP_ORDER = ["balloon", "zeppelin", "glass", "starship", "galleon"];
+export const SHIP_ORDER = ["balloon", "zeppelin", "glass", "starship", "galleon", "whale"];
 
 function balloonTexture() {
   const c = document.createElement("canvas");
@@ -368,6 +369,136 @@ function buildGalleon(mats, bank) {
   return { group: g, radius: 2.4, centerY: 0.5, ringY: 0.5, ringColor: 0x9cf5d7, propellers: [], ghost: true, mist, mist2, aura };
 }
 
+
+/* ---------------- bulut balinası ---------------- */
+function whaleTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, "#6d88ac");
+  grad.addColorStop(0.5, "#8ca6c4");
+  grad.addColorStop(0.76, "#bfc4bd");
+  grad.addColorStop(1, "#e7dcc2");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+  const rnd = seeded(77);
+  for (let i = 0; i < 110; i++) {
+    const x = rnd() * 256;
+    const y = rnd() * 170;
+    const r = 1 + rnd() * 8;
+    ctx.fillStyle = `rgba(48,64,92,${0.04 + rnd() * 0.16})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r, r * (0.6 + rnd() * 0.5), rnd() * TAU, 0, TAU);
+    ctx.fill();
+  }
+  for (let i = 0; i < 24; i++) {
+    const x = rnd() * 256;
+    ctx.strokeStyle = `rgba(236,231,214,${0.03 + rnd() * 0.07})`;
+    ctx.lineWidth = 1 + rnd() * 3;
+    ctx.beginPath();
+    ctx.moveTo(x, 130 + rnd() * 70);
+    ctx.quadraticCurveTo(x + 20, 180 + rnd() * 30, x - 10, 240);
+    ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+function buildWhale(mats, bank) {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({
+    map: whaleTexture(),
+    roughness: 0.62,
+    metalness: 0.04,
+    envMapIntensity: 0.55,
+  });
+  const finMat = new THREE.MeshStandardMaterial({ color: 0x7189a9, roughness: 0.78, metalness: 0.02 });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: 0xd9cdb1, roughness: 0.82 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f141d, roughness: 0.35, metalness: 0.1 });
+
+  const body = place(new THREE.SphereGeometry(1, 30, 20), bodyMat, {
+    pos: [0, 0.42, 0], scale: [2.9, 1.16, 1.04], parent: g,
+  });
+  body.name = "whaleBody";
+  // alt çene / karın
+  place(new THREE.SphereGeometry(1, 20, 14), bellyMat, {
+    pos: [1.3, -0.2, 0], scale: [1.4, 0.52, 0.82], cast: false, parent: g,
+  });
+  // gözler ve kaş çıkıntıları
+  for (const s of [-1, 1]) {
+    place(new THREE.SphereGeometry(0.1, 10, 8), darkMat, {
+      pos: [2.18, 0.62, s * 0.73], cast: false, parent: g,
+    });
+    place(new THREE.SphereGeometry(1, 10, 8), finMat, {
+      pos: [2.06, 0.8, s * 0.78], scale: [0.24, 0.09, 0.15], cast: false, parent: g,
+    });
+  }
+  // hava deliği + serpinti
+  place(new THREE.SphereGeometry(0.07, 8, 6), mats.iron, { pos: [0.72, 1.5, 0], cast: false, parent: g });
+  const spout = glowSprite(bank.glow, 0xcfe8ff, 1.3, 0.2);
+  spout.position.set(0.72, 1.82, 0);
+  g.add(spout);
+
+  // pirinç koşum ve sarkıt fener
+  place(new THREE.TorusGeometry(1.07, 0.035, 6, 36), mats.brass, {
+    pos: [0, 0.42, 0], rot: [0, Math.PI / 2, 0], scale: [0.99, 1.12, 1], parent: g,
+  });
+  place(new THREE.TorusGeometry(0.95, 0.025, 5, 30), mats.brassDark, {
+    pos: [-1.45, 0.42, 0], rot: [0, Math.PI / 2, 0], scale: [1, 1.05, 1], parent: g,
+  });
+  place(new THREE.CylinderGeometry(0.3, 0.24, 0.42, 10), mats.brassDark, { pos: [0, -0.95, 0], parent: g });
+  place(new THREE.SphereGeometry(0.09, 8, 6), mats.lampCore, { pos: [0, -1.19, 0], cast: false, parent: g });
+  const lamp = glowSprite(bank.glow, 0xffc46b, 1.5, 0.55);
+  lamp.position.set(0, -1.19, 0);
+  g.add(lamp);
+  for (const s of [-1, 1]) {
+    cylinderBetween(
+      new THREE.Vector3(s * 0.55, 0.02, 0),
+      new THREE.Vector3(s * 0.22, -0.74, 0),
+      0.014,
+      mats.rope,
+      { radial: 4, parent: g }
+    );
+  }
+
+  // yan yüzgeçler
+  const fins = [];
+  for (const s of [-1, 1]) {
+    const holder = new THREE.Group();
+    holder.position.set(0.35, -0.3, s * 0.9);
+    holder.name = `whaleFin${s}`;
+    g.add(holder);
+    place(new THREE.SphereGeometry(1, 12, 8), finMat, {
+      pos: [0, -0.04, s * 0.5], scale: [0.9, 0.1, 0.62], rot: [s * 0.22, 0, 0], parent: holder,
+    });
+    fins.push(holder);
+  }
+
+  // kuyruk
+  const tail = new THREE.Group();
+  tail.name = "whaleTail";
+  tail.position.set(-2.55, 0.4, 0);
+  g.add(tail);
+  place(new THREE.ConeGeometry(0.46, 0.9, 12), bodyMat, {
+    pos: [-0.32, 0, 0], rot: [0, 0, Math.PI / 2], parent: tail,
+  });
+  for (const s of [-1, 1]) {
+    place(new THREE.SphereGeometry(1, 12, 8), finMat, {
+      pos: [-0.82, 0, s * 0.6], scale: [0.52, 0.1, 0.78], rot: [0, s * 0.42, 0], parent: tail,
+    });
+  }
+
+  return {
+    group: g, radius: 2.9, centerY: 0.45, ringY: 0.5,
+    ringColor: 0x9fd8e8, propellers: [], fins, tail,
+  };
+}
+
 /* ---------------- şarj halkası ---------------- */
 const ringVertex = /* glsl */ `
   varying vec2 vUv;
@@ -383,6 +514,8 @@ const ringFragment = /* glsl */ `
   uniform float uTime;
   uniform vec3 uColor;
   uniform float uVisible;
+  uniform float uUrgent;
+  uniform float uTimer;
   varying vec2 vUv;
 
   void main() {
@@ -395,8 +528,11 @@ const ringFragment = /* glsl */ `
     float arc = smoothstep(0.062, 0.02, abs(r - 0.83)) * step(norm, uProgress);
     float ticks = step(0.78, sin(norm * 6.2831853 * 30.0)) * smoothstep(0.04, 0.0, abs(r - 0.93)) * 0.16;
     float pulse = 0.8 + 0.2 * sin(uTime * 4.0);
+    float urgent = step(0.5, uUrgent);
+    float timerArc = urgent * step(norm, uTimer) * smoothstep(0.045, 0.0, abs(r - 0.955)) * (0.65 + 0.35 * sin(uTime * 6.0));
     vec3 col = mix(uColor, vec3(1.0, 0.94, 0.78), arc * 0.45);
-    float alpha = (ring * 0.28 + glow + arc * 0.8 * pulse + ticks) * uVisible;
+    col = mix(col, vec3(1.0, 0.55, 0.26), urgent * 0.6);
+    float alpha = (ring * 0.28 + glow + arc * 0.8 * pulse + ticks + timerArc * 0.75) * uVisible;
     gl_FragColor = vec4(col, alpha);
     #include <colorspace_fragment>
   }
@@ -421,6 +557,7 @@ export class ShipFleet {
       glass: buildGlass(mats, bank),
       starship: buildStarship(mats, bank),
       galleon: buildGalleon(mats, bank),
+      whale: buildWhale(mats, bank),
     };
     this._quat = new THREE.Quaternion();
   }
@@ -432,6 +569,11 @@ export class ShipFleet {
     group.position.set(x, y, z);
     group.rotation.y = dir > 0 ? 0 : Math.PI;
     this.root.add(group);
+    const fins = [];
+    group.traverse((obj) => {
+      if (obj.name && obj.name.startsWith("whaleFin")) fins.push(obj);
+    });
+    const tail = group.getObjectByName("whaleTail");
 
     const ringMat = new THREE.ShaderMaterial({
       name: "ChargeRing",
@@ -442,6 +584,8 @@ export class ShipFleet {
         uTime: { value: 0 },
         uColor: { value: new THREE.Color(info.color) },
         uVisible: { value: 1 },
+        uUrgent: { value: 0 },
+        uTimer: { value: 1 },
       },
       transparent: true,
       depthWrite: false,
@@ -471,7 +615,7 @@ export class ShipFleet {
       reward: info.reward,
       ringY: template.ringY,
       centerY: template.centerY,
-      speed: speed * rand(0.9, 1.1),
+      speed: speed * (info.speedMul || 1) * rand(0.9, 1.1),
       dir,
       baseY: y,
       baseZ: z,
@@ -485,8 +629,13 @@ export class ShipFleet {
       ghost: Boolean(template.ghost),
       fadeMats: [],
       propellers: [],
+      fins,
+      tail,
+      chargeTime: info.chargeTime || 2.5,
       removed: false,
       litTimer: 0,
+      urgent: false,
+      urgentTime: 0,
     };
 
     // pervaneleri topla
@@ -518,6 +667,12 @@ export class ShipFleet {
 
     this.ships.push(ship);
     return ship;
+  }
+
+  setUrgent(ship, ratio = 1) {
+    if (!ship.ringMat) return;
+    ship.ringMat.uniforms.uUrgent.value = ship.urgent ? 1 : 0;
+    ship.ringMat.uniforms.uTimer.value = Math.max(0, Math.min(1, ratio));
   }
 
   setCharge(ship, value) {
@@ -580,8 +735,15 @@ export class ShipFleet {
       ship.group.rotation.x = Math.sin(time * 0.6 + ship.phase * 1.4) * 0.025;
       if (ship.dir < 0) ship.group.rotation.x *= -1;
 
-      // pervaneler
+      // pervaneler ve balina yüzgeçleri
       for (const p of ship.propellers) p.rotation.z += dt * 14;
+      if (ship.fins) {
+        for (const f of ship.fins) {
+          const s = f.name.endsWith("-1") ? -1 : 1;
+          f.rotation.x = Math.sin(time * 1.25 + ship.phase + (s > 0 ? 0 : 1.1)) * 0.3;
+        }
+      }
+      if (ship.tail) ship.tail.rotation.x = Math.sin(time * 1.02 + ship.phase) * 0.3;
 
       // hayalet kalyonun sis içinden çıkışı
       if (ship.ghost) {
