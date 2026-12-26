@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
     root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
       @Override
       public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
-        // Target 35 edge-to-edge: oyun alanını durum/gezinme çubuklarının altına sokma.
+        // Target 36 edge-to-edge: oyun alanını durum/gezinme çubuklarının altına sokma.
         view.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
         return insets;
       }
