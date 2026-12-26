@@ -564,6 +564,12 @@ export class World {
     return this.cam.intro.active;
   }
 
+  /** Düşük FPS'te giriş animasyonunu bekletmeden oyunu başlat. */
+  finishIntro() {
+    this.cam.intro.active = false;
+    this.cam.intro.t = this.cam.intro.duration;
+  }
+
   setIdle(idle) {
     this.cam.idle = idle;
   }

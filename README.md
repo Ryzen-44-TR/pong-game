@@ -203,6 +203,9 @@ window.__gokyuzuBack(); // "handled" | "exit"
 `handled` oyun içi bir ekranı kapattı; `exit` ise kabuğun `finish()` çağırması
 gerektiği anlamına gelir. Başlık ekranında geri tuşu uygulamadan çıkar.
 
+Kamera girişi gerçek süreyle en fazla **1,6 saniye** sürer; çok düşük FPS'li
+cihazlarda bile oyun boş adada takılı kalmaz. İlk gemi giriş bitince doğar.
+
 ### AAB üretimi
 
 Gerekli araçlar: JDK 8 `tools.jar` (veya uyumlu `javac`/`jarsigner`), Android
@@ -229,6 +232,20 @@ build-bundle` → imza → JAR imza doğrulaması → `bundletool validate` sır
 izler ve `android/build/Gokyuzu-Feneri-1.0.0.aab` üretir. `jarsigner` bu JDK'de
 başarısız olursa `android/sign_aab.py` devreye girer; bu yol `KEY_PASS` ile
 `KEYSTORE_PASS`in aynı olmasını gerektirir. Üretim anahtarını depoya koyma.
+
+### APK (doğrudan kurulum)
+
+`.aab` Play Console'a yüklenir; telefondan doğrudan kurulamaz. Cihazda denemek
+için aynı modülden üretilen, **APK Signature Scheme v2/v3** ile imzalanmış
+evrensel APK teslim edilir:
+
+```
+gokyuzu-feneri-1.0.0.apk
+```
+
+APK, AAB ile aynı paket adı/sürümü taşır (`com.gokyuzufeneri.game`, 1.0.0).
+Android 7.0 ve üzeri (minSdk 24) cihazlara kurulabilir. Play Console'a AAB,
+telefon testi için APK kullanılmalıdır; ikisini aynı anahtarla imzala.
 
 `android/build/` ve `android/assets/public/` üretilen çıktılardır; `.gitignore`
 ile dışlanır ve yeniden üretilebilir.

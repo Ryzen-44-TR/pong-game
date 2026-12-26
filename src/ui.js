@@ -283,7 +283,7 @@ export class UI {
   }
 
   /* ---------------- yükleme ---------------- */
-  loadingProgress(progress, text) {
+  loadingProgress(progress, text, step) {
     const pct = Math.round(clamp(Number(progress) || 0, 0, 1) * 100);
     this.el.loadingBar.style.width = pct + "%";
     this.el.loadingTrack?.setAttribute("aria-valuenow", String(pct));
@@ -292,7 +292,10 @@ export class UI {
 
     const phases = ["TAŞLAR", "AHŞAP", "PİRİNÇ", "BULUTLAR", "ADA", "FENER", "HAZIR"];
     const phase = pct >= 100 ? 6 : pct >= 92 ? 5 : pct >= 72 ? 4 : pct >= 55 ? 3 : pct >= 32 ? 2 : pct >= 14 ? 1 : 0;
-    setText(this.el.loadingStep, `${String(phase + 1).padStart(2, "0")} / 07 · ${phases[phase]}`);
+    setText(
+      this.el.loadingStep,
+      step || `${String(phase + 1).padStart(2, "0")} / 07 · ${phases[phase]}`,
+    );
     if (text) setText(this.el.loadingText, text);
   }
 

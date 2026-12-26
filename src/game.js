@@ -30,7 +30,18 @@ const LOADING_LINES = [
   "Pirinç parlatılıyor…",
   "Bulutlar toplanıyor…",
   "Kristal mercek yerleştiriliyor…",
-  "Mercek hizalanıyor…",
+  "Fener yakılıyor…",
+];
+
+// Doku ilerlemesi ile aşama etiketlerini aynı kaynaktan sür: metin ve
+// "03 / 07" göstergesi birbirinden kaymasın.
+const LOADING_STEPS = [
+  "01 / 07 · TAŞLAR",
+  "02 / 07 · AHŞAP",
+  "03 / 07 · PİRİNÇ",
+  "04 / 07 · BULUTLAR",
+  "05 / 07 · MERCEK",
+  "06 / 07 · FENER",
 ];
 
 export class Game {
@@ -58,6 +69,7 @@ export class Game {
     this.pendingCardsAt = 0;
     this.workshopReturn = "title";
     this.pendingStart = false;
+    this.introStartedAt = 0;
     this.demoTimer = 0;
     this.missedShips = 0;
     this.lastBeamAudio = -1;
@@ -142,7 +154,7 @@ export class Game {
      Açılış
      ============================================================ */
   async boot() {
-    this.ui.loadingProgress(0.02, LOADING_LINES[0]);
+    this.ui.loadingProgress(0.02, LOADING_LINES[0], LOADING_STEPS[0]);
     this.ui.setMuted(this.state.muted);
     this.ui.setQualityLabel(this.state.quality);
     this.ui.updateUpgrades(this.state);
@@ -156,9 +168,9 @@ export class Game {
       const bank = new TextureBank({ capabilities: { getMaxAnisotropy: () => 8 } });
       await bank.preload((p) => {
         const idx = Math.min(LOADING_LINES.length - 1, Math.floor(p * LOADING_LINES.length));
-        this.ui.loadingProgress(0.05 + p * 0.62, LOADING_LINES[idx]);
+        this.ui.loadingProgress(0.05 + p * 0.62, LOADING_LINES[idx], LOADING_STEPS[idx]);
       });
-      this.ui.loadingProgress(0.72, "Bulut adası kuruluyor…");
+      this.ui.loadingProgress(0.72, "Bulut adası kuruluyor…", "05 / 07 · ADA");
       await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 60)));
 
       const quality = this.state.quality === "balanced" ? "balanced" : "high";
@@ -246,9 +258,9 @@ export class Game {
       });
 
       this.play.refreshMods();
-      this.ui.loadingProgress(0.94, "Fener yakılıyor…");
+      this.ui.loadingProgress(0.94, "Fener yakılıyor…", "06 / 07 · FENER");
       await new Promise((resolve) => setTimeout(resolve, 120));
-      this.ui.loadingProgress(1, "Gökyüzü hazır");
+      this.ui.loadingProgress(1, "Gökyüzü hazır", "07 / 07 · HAZIR");
 
       this.ui.setCameraMode(this.state.camera);
       this.ui.setQualityLabel(this.state.quality);
@@ -528,6 +540,7 @@ export class Game {
     saveState(this.state, true);
     this.mode = "playing";
     this.introPending = true;
+    this.introStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
     this.stormWarned = false;
     this.pendingNextAt = 0;
     this.pendingCardsAt = 0;
@@ -1595,9 +1608,15 @@ export class Game {
       this.world.update(dt, this.time, sim);
 
       if (this.mode === "playing") {
-        if (this.introPending && !this.world.isIntro()) {
-          this.onIntroDone();
-        } else if (!this.introPending) {
+        if (this.introPending) {
+          // Kamera girişi simülasyon zamanına bağlı; çok düşük FPS'te dt
+          // sınırı yüzünden onlarca saniye sürebiliyordu. Gerçek süreyle sınırla.
+          const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+          if (now - this.introStartedAt > 1600 && this.world.isIntro()) {
+            this.world.finishIntro();
+          }
+          if (!this.world.isIntro()) this.onIntroDone();
+        } else {
           this.play.update(dt);
         }
       }
