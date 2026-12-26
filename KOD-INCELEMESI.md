@@ -50,7 +50,7 @@ Bu turda oyunun **ilk açılış deneyimi**, **Android uyumluluğu** ve **paketl
 **Yapı:**
 
 - `index.html:284-318`: `#loading.overlay.loading-screen`; yıldızlar, aurora, üç bulut katmanı, bulut denizi, ada ve fener silüeti, huzme, ilerleme çubuğu, ipucu ve retry düğmesi.
-- `src/style.css:752-1115`: sahne katmanları, `loadingDriftA/B`, `loadingPulse`, `loadingBeamSweep`, `loadingBarShimmer`, `loadingRing` animasyonları; `prefers-reduced-motion` desteği.
+- `src/style.css:767-1127`: sahne katmanları, `loadingDriftA/B`, `loadingPulse`, `loadingBeamSweep`, `loadingBarShimmer`, `loadingRing` animasyonları; `prefers-reduced-motion` desteği.
 - `src/ui.js:286-324`: `loadingProgress()` yüzdeyi ve `aria-valuenow` değerini günceller; `hideLoading()` en az **900 ms** görünür kalır, sonra `.done` ve **+700 ms** `.hidden`.
 - `src/game.js:144-284`: gerçek ilerleme sırası:
 
