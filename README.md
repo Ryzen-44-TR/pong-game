@@ -27,7 +27,7 @@ dikey 9:16 sahne olarak açılır.
   Kamera değil, yalnızca ışık hareket eder. (Masaüstü: sol tık + sürükle veya
   ok tuşları.)
 - **Halkayı doldur:** Işığı bir geminin üzerinde tut; şarj halkası dolunca gemi
-  altın ve yıldız taşı bırakır.
+  altın ve yıldız taşı bırakır, ardından iskeleye doğru süzülür.
 - **Yükselt:** Altınla Rüzgar Gülü (pasif gelir), Kristal Ayna (ikinci gemiye
   yan ışın) ve Yakıt Deposu (ışık gücü) istasyonlarını geliştir. Kartın herhangi
   bir yerine dokunmak yeterli.

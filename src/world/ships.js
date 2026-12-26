@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { place, cylinderBetween, glowSprite } from "./parts.js";
-import { rand, TAU, seeded } from "../core/utils.js";
+import { rand, clamp, TAU, seeded } from "../core/utils.js";
 
 /* ============================================================
    Hava gemileri: Posta Balonu, Bakır Zeplin, Cam Kurye,
@@ -405,6 +405,7 @@ const ringFragment = /* glsl */ `
 /* ---------------- filo ---------------- */
 export class ShipFleet {
   constructor(mats, bank, camera) {
+    this.dockPoint = new THREE.Vector3(5.35, 2.8, 1.45);
     this.mats = mats;
     this.bank = bank;
     this.camera = camera;
@@ -531,7 +532,10 @@ export class ShipFleet {
   deliver(ship) {
     if (ship.delivered) return;
     ship.delivered = true;
-    ship.speed *= 1.55;
+    ship.returning = true;
+    ship.returnT = 0;
+    ship.returnDur = 1.55;
+    ship.returnFrom = ship.group.position.clone();
     ship.ringMat.uniforms.uVisible.value = 0;
     ship.halo.material.opacity = 0;
   }
@@ -553,6 +557,21 @@ export class ShipFleet {
   update(dt, time) {
     for (const ship of this.ships.slice()) {
       ship.age += dt;
+
+      // teslim edilen gemi iskeleye doğru süzülüp küçülür
+      if (ship.returning) {
+        ship.returnT += dt;
+        const k = clamp(ship.returnT / ship.returnDur, 0, 1);
+        const e = k * k * (3 - 2 * k);
+        ship.group.position.lerpVectors(ship.returnFrom, this.dockPoint, e);
+        ship.group.position.y += Math.sin(Math.PI * k) * 2.1;
+        ship.group.scale.setScalar(Math.max(0.06, 1 - e * 0.88));
+        ship.group.rotation.y += dt * 0.6;
+        for (const p of ship.propellers) p.rotation.z += dt * 18;
+        if (k >= 1) this.remove(ship);
+        continue;
+      }
+
       ship.group.position.x += ship.dir * ship.speed * dt;
       ship.group.position.y = ship.baseY + Math.sin(time * 0.72 + ship.phase) * 0.32;
 
