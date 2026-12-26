@@ -1,5 +1,22 @@
 const KEY = "gokyuzu-feneri-save-v1";
 
+export function dayKey(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function previousDayKey(key) {
+  const parts = String(key || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return "";
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  d.setDate(d.getDate() - 1);
+  return dayKey(d);
+}
+
 export function defaultState() {
   return {
     version: 1,
@@ -16,6 +33,8 @@ export function defaultState() {
     lightMode: "wide",
     bestCombo: 0,
     codex: { balloon: 0, zeppelin: 0, glass: 0, starship: 0, galleon: 0, whale: 0, ferry: 0, falcon: 0, dragon: 0, ice: 0 },
+    codexComplete: false,
+    daily: { date: dayKey(), delivered: 0, claimed: false, streak: 0 },
     muted: false,
     quality: "high",
     camera: "wide",
@@ -62,6 +81,22 @@ function sanitize(raw) {
     out.meta.lens = num(raw.meta.lens, 0, 0, 10);
     out.meta.vane = num(raw.meta.vane, 0, 0, 10);
     out.meta.starPull = num(raw.meta.starPull, 0, 0, 10);
+  }
+  out.codexComplete = raw.codexComplete === true
+    || Object.values(out.codex).every((n) => n > 0);
+  out.daily = {
+    date: base.daily.date,
+    delivered: 0,
+    claimed: false,
+    streak: 0,
+  };
+  if (raw.daily && typeof raw.daily === "object") {
+    const rawDate = typeof raw.daily.date === "string" ? raw.daily.date : "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) out.daily.date = rawDate;
+    out.daily.delivered = num(raw.daily.delivered, 0, 0, 3);
+    out.daily.claimed = raw.daily.claimed === true;
+    out.daily.streak = num(raw.daily.streak, 0, 0, 9999);
+    if (out.daily.claimed) out.daily.delivered = 3;
   }
   if (Array.isArray(raw.powers)) {
     // güç kartları bilinçli olarak üst üste birikebilir

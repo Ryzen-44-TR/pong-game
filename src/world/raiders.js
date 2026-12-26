@@ -6,6 +6,7 @@ import { place, glowSprite, setShadows } from "./parts.js";
    Akıncılar: feneri avlamaya gelen karanlık hava araçları.
    - "akinci": hızlı, tek kişilik dalış aracı
    - "bombardiman": ağır, çift gövdeli, daha çok hasar
+   - "amiral": her 10. bölümün fırtınasında gelen kalkanlı komuta gemisi
    Fener ışığı üzerlerinde tutulursa düşerler; aksi halde
    fenerin canını yerler.  Bu dosya tamamen kendi kendine
    yeten bir görsel + durum katmanıdır.
@@ -36,6 +37,20 @@ const TYPES = {
     color: 0xff8a3c,
     body: 0x30242a,
   },
+  amiral: {
+    name: "Amiral Akıncı",
+    hp: 165,
+    radius: 2.15,
+    damage: 18,
+    approach: 5.0,
+    cooldown: 3.5,
+    life: 34,
+    reward: 110,
+    color: 0xff3b2f,
+    body: 0x2d1a1c,
+    shield: 135,
+    maxAttacks: 6,
+  },
 };
 
 function enemyMaterial(color, emissive = 0x000000, emissiveIntensity = 0) {
@@ -48,9 +63,9 @@ function enemyMaterial(color, emissive = 0x000000, emissiveIntensity = 0) {
   });
 }
 
-function makeSkiff(bank, bomber = false) {
+function makeSkiff(bank, bomber = false, amiral = false) {
   const g = new THREE.Group();
-  g.name = bomber ? "Bombardıman" : "Akıncı";
+  g.name = amiral ? "Amiral Akıncı" : bomber ? "Bombardıman" : "Akıncı";
   const dark = enemyMaterial(0x26212d, 0x2a0808, 0.35);
   const iron = enemyMaterial(0x4a3a3d, 0x180404, 0.5);
   const sail = enemyMaterial(bomber ? 0x5e2426 : 0x7a2a28, 0x2a0404, 0.65);
@@ -113,8 +128,45 @@ function makeSkiff(bank, bomber = false) {
     g.add(tail);
   }
 
+  if (amiral) {
+    // amiral zırhları, tacı ve altın mahmuzları
+    const gold = enemyMaterial(0xd8a443, 0x3a1404, 0.7);
+    place(new THREE.BoxGeometry(1.7, 0.22, 1.7), gold, { pos: [0, 0.38, 0.05], cast: false, parent: g });
+    for (const s of [-1, 1]) {
+      place(new THREE.ConeGeometry(0.22, 1.35, 5), gold, {
+        pos: [s * 0.9, 1.35, -0.35], rot: [0.15, 0, s * 0.28], cast: false, parent: g,
+      });
+      place(new THREE.BoxGeometry(0.12, 0.8, 0.5), gold, {
+        pos: [s * 1.25, 0.12, 0.6], rot: [0, s * 0.2, s * -0.4], cast: false, parent: g,
+      });
+    }
+    const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), gold);
+    crown.position.set(0, 1.55, 0.55);
+    g.add(crown);
+    const crownGlow = glowSprite(bank.glow, 0xffb13a, 1.8, 0.8);
+    crownGlow.position.copy(crown.position);
+    g.add(crownGlow);
+    // amiral kalkanı: ışınla önce bu kırılmalı
+    const shieldMat = new THREE.MeshBasicMaterial({
+      color: 0xffcf6a,
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      fog: false,
+    });
+    const shield = new THREE.Mesh(new THREE.SphereGeometry(2.45, 24, 16), shieldMat);
+    shield.position.y = 0.45;
+    shield.renderOrder = 14;
+    g.add(shield);
+    g.userData.shield = shield;
+    g.userData.crown = crown;
+  }
+
   setShadows(g, false, false);
-  g.scale.setScalar(bomber ? 1.1 : 0.92);
+  g.scale.setScalar(amiral ? 1.55 : bomber ? 1.1 : 0.92);
   return g;
 }
 
@@ -136,6 +188,7 @@ export class AirRaid {
     this.onAttack = null;
     this.onKilled = null;
     this.onSpawn = null;
+    this.onShieldBreak = null;
     this._v = new THREE.Vector3();
     this._v2 = new THREE.Vector3();
     this._m = new THREE.Vector3();
@@ -148,18 +201,26 @@ export class AirRaid {
 
   spawn(type = "akinci", opts = {}) {
     const info = TYPES[type] || TYPES.akinci;
-    const bomber = type === "bombardiman";
-    const model = makeSkiff(this.bank, bomber);
+    const amiral = type === "amiral";
+    const bomber = type === "bombardiman" || amiral;
+    const model = makeSkiff(this.bank, bomber, amiral);
     const side = opts.side ?? (Math.random() < 0.5 ? -1 : 1);
+    const off = opts.offset || {};
+    const startOffsetX = Number(off.x) || 0;
+    const startOffsetY = Number(off.y) || 0;
+    const startOffsetZ = Number(off.z) || 0;
+    const hoverOffsetX = off.hoverX !== undefined ? Number(off.hoverX) || 0 : startOffsetX * 0.62;
+    const hoverOffsetY = off.hoverY !== undefined ? Number(off.hoverY) || 0 : startOffsetY * 0.62;
+    const hoverOffsetZ = off.hoverZ !== undefined ? Number(off.hoverZ) || 0 : startOffsetZ * 0.62;
     const start = new THREE.Vector3(
-      side * (17 + rand(0, 8)),
-      this.target.y + rand(5.2, 9.5),
-      -25 - rand(0, 7),
+      side * (17 + rand(0, 8)) + startOffsetX,
+      this.target.y + rand(5.2, 9.5) + startOffsetY,
+      -25 - rand(0, 7) + startOffsetZ,
     );
     const hover = new THREE.Vector3(
-      side * rand(3.1, 5.4),
-      this.target.y + rand(2.7, 4.6),
-      -8.6 - rand(0, 2.2),
+      side * rand(3.1, 5.4) + hoverOffsetX,
+      this.target.y + rand(2.7, 4.6) + hoverOffsetY,
+      -8.6 - rand(0, 2.2) + hoverOffsetZ,
     );
     const tracerMat = new THREE.LineBasicMaterial({
       color: 0xff5a3c,
@@ -179,14 +240,18 @@ export class AirRaid {
 
     const r = {
       id: this.nextId++,
-      type: type === "bombardiman" ? "bombardiman" : "akinci",
+      type: amiral ? "amiral" : type === "bombardiman" ? "bombardiman" : "akinci",
       info,
       group: model,
       radius: info.radius,
       hp: Math.round(info.hp * (opts.hpScale || 1)),
       maxHp: Math.round(info.hp * (opts.hpScale || 1)),
+      shield: Math.round((info.shield || 0) * (opts.hpScale || 1)),
+      shieldMax: Math.round((info.shield || 0) * (opts.hpScale || 1)),
+      shieldMesh: model.userData.shield || null,
       damage: Math.max(3, Math.round(info.damage * (opts.damageScale || 1))),
       reward: info.reward,
+      maxAttacks: info.maxAttacks || 4,
       start,
       hover,
       target: this.target,
@@ -235,8 +300,21 @@ export class AirRaid {
 
   damage(r, amount) {
     if (!r || !r.alive) return false;
-    r.hp -= amount;
+    let remaining = Math.max(0, Number(amount) || 0);
     r.hitFlash = 0.18;
+    if (r.shield > 0) {
+      const absorbed = Math.min(r.shield, remaining);
+      r.shield -= absorbed;
+      remaining -= absorbed;
+      r.shieldFlash = 0.22;
+      if (r.shield <= 0) {
+        r.shield = 0;
+        if (r.shieldMesh) r.shieldMesh.visible = false;
+        this.onShieldBreak?.(r);
+      }
+      if (remaining <= 0) return false;
+    }
+    r.hp -= remaining;
     if (r.hp > 0) return false;
     this.kill(r);
     return true;
@@ -258,6 +336,7 @@ export class AirRaid {
     r.removeTimer = 0.5;
     r.group.visible = false;
     r.tracer.visible = false;
+    if (r.shieldMesh) r.shieldMesh.visible = false;
     this.onKilled?.(r);
   }
 
@@ -339,6 +418,17 @@ export class AirRaid {
         r.halo.material.opacity = pulse;
       }
       if (r.eye) r.eye.scale.setScalar(1 + (r.hitFlash > 0 ? 0.5 : 0) + Math.sin(time * 5 + r.phase) * 0.08);
+      if (r.shieldMesh) {
+        r.shieldFlash = Math.max(0, (r.shieldFlash || 0) - dt);
+        const ratio = r.shieldMax > 0 ? r.shield / r.shieldMax : 0;
+        const visible = r.shield > 0 && r.alive && !r.leaving;
+        r.shieldMesh.visible = visible;
+        if (visible) {
+          r.shieldMesh.material.opacity = 0.1 + ratio * 0.22 + (r.shieldFlash > 0 ? 0.3 : 0) + Math.sin(time * 3.2 + r.phase) * 0.025;
+          const pulse = 1 + Math.sin(time * 2.1 + r.phase) * 0.025 + (r.shieldFlash > 0 ? 0.06 : 0);
+          r.shieldMesh.scale.setScalar(pulse);
+        }
+      }
 
       if (r.tracerLife > 0) {
         r.tracerLife -= dt;
@@ -347,7 +437,7 @@ export class AirRaid {
       }
 
       // asılı kaldıktan sonra feneri döv
-      if (approachK >= 1 && r.attackCooldown <= 0 && r.attacks < 4) {
+      if (approachK >= 1 && r.attackCooldown <= 0 && r.attacks < (r.maxAttacks || 4)) {
         this.fire(r);
         r.attackCooldown = r.info.cooldown;
         r.attackTimer = r.info.cooldown;

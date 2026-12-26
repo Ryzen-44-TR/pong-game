@@ -937,6 +937,12 @@ export class ShipFleet {
     ship.ringMat.uniforms.uTimer.value = Math.max(0, Math.min(1, ratio));
   }
 
+  setCourier(ship) {
+    if (!ship.ringMat) return;
+    ship.ringMat.uniforms.uColor.value.setHex(0xffe6a0);
+    ship.halo.material.color.setHex(0xffd56b);
+  }
+
   setCharge(ship, value) {
     ship.charge = Math.max(0, Math.min(1, value));
     ship.ringMat.uniforms.uProgress.value = ship.charge;

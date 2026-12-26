@@ -20,6 +20,9 @@ export const URGENT_TIME = 9;
 export const SIGNAL_TIME = 4;
 export const SIGNAL_COOLDOWN = 18;
 export const REQUEST_TIME = 45;
+export const SHIELD_TIME = 6;
+export const SHIELD_COOLDOWN = 32;
+export const COURIER_CHANCE = 0.11;
 
 export class PlaySession {
   constructor({ world, state, audio, callbacks }) {
@@ -46,6 +49,10 @@ export class PlaySession {
     this.hullSmoke = 0;
     this.raidAlerted = false;
     this.raidersDown = 0;
+    this.shieldTime = 0;
+    this.shieldCooldown = 0;
+    this.lensStun = 0;
+    this.bossSpawned = false;
     this.reset();
   }
 
@@ -83,8 +90,13 @@ export class PlaySession {
     this.hullSmoke = 0;
     this.raidAlerted = false;
     this.raidersDown = 0;
+    this.shieldTime = 0;
+    this.shieldCooldown = 0;
+    this.lensStun = 0;
+    this.bossSpawned = false;
     this.world.raiders?.clear?.();
     this.world.beam.setSignal?.(false);
+    this.world.setShield?.(false);
   }
 
   start(info) {
@@ -99,7 +111,8 @@ export class PlaySession {
     this.raidersDown = 0;
     this.world.raiders?.clear?.();
     this.world.setStorm(false);
-    this.world.beam.setPower(this.mods.beamPower, this.mods.width);
+    this.world.setShield?.(false);
+    this._applyBeamPower();
     this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
   }
 
@@ -109,7 +122,7 @@ export class PlaySession {
     this.maxHp = this.mods.maxHp;
     if (this.maxHp > prevMax) this.hp = Math.min(this.maxHp, this.hp + (this.maxHp - prevMax));
     else this.hp = Math.min(this.hp, this.maxHp);
-    this.world.beam.setPower(this.mods.beamPower, this.mods.width);
+    this._applyBeamPower();
     if (this.active) this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
   }
 
@@ -146,10 +159,14 @@ export class PlaySession {
     this.comboTimer = 0;
     this.signalTime = 0;
     this.signalCooldown = 0;
+    this.shieldTime = 0;
+    this.shieldCooldown = 0;
+    this.lensStun = 0;
     this.request = null;
     this.requestTimer = 0;
     this.world.beam.setSignal?.(false);
     this.world.setStorm(false);
+    this.world.setShield?.(false);
     this.world.mirrorBeam.active = false;
     this.hasMirrorTarget = false;
     this.world.raiders?.clear?.();
@@ -157,6 +174,7 @@ export class PlaySession {
       this.world.raiders.onAttack = null;
       this.world.raiders.onKilled = null;
       this.world.raiders.onSpawn = null;
+      this.world.raiders.onShieldBreak = null;
     }
   }
 
@@ -190,6 +208,8 @@ export class PlaySession {
 
     this._updateSpawning(dt);
     this._updateDefense(dt);
+    this._updateShield(dt);
+    this._updateLensStun(dt);
     this._updateSignal(dt);
     const lit = this._updateCharging(dt);
     this._updateRequest(dt);
@@ -239,6 +259,7 @@ export class PlaySession {
       this.raidAlerted = true;
       this.cb.onRaidAlert?.();
     };
+    raid.onShieldBreak = (r) => this.cb.onBossShieldBreak?.(r);
     this.enemyTimer = this._firstRaidDelay();
   }
 
@@ -262,18 +283,51 @@ export class PlaySession {
     return cap;
   }
 
-  _spawnRaider() {
+  _spawnRaider(typeOverride = null, opts = {}) {
     const raid = this.world.raiders;
     if (!raid) return null;
     const scale = 1 + Math.max(0, this.level - 4) * 0.06;
-    const type = (this.level >= 8 || this.info?.isStorm) && Math.random() < 0.42
-      ? "bombardiman" : "akinci";
+    const type = typeOverride || ((this.level >= 8 || this.info?.isStorm) && Math.random() < 0.42
+      ? "bombardiman" : "akinci");
     const r = raid.spawn(type, {
       hpScale: Math.min(2.7, scale),
       damageScale: Math.min(2.8, scale * (this.info?.isStorm ? 1.14 : 1)),
+      ...opts,
     });
-    r.level = this.level;
+    if (r) r.level = this.level;
     return r;
+  }
+
+  _spawnRaidWave() {
+    const raid = this.world.raiders;
+    if (!raid) return 0;
+    const room = this._raidCap() - raid.count;
+    if (room <= 0) return 0;
+
+    // her 10. bölümün fırtınasında önce amiral gelir
+    if (this.info?.isStorm && this.level % 10 === 0 && !this.bossSpawned) {
+      this.bossSpawned = true;
+      const boss = this._spawnRaider("amiral");
+      if (boss) this.cb.onBossSpawn?.(boss);
+      return boss ? 1 : 0;
+    }
+
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const roll = Math.random();
+    // 10. bölümden sonra karışık konvoy: bombardıman liderliğinde iki akıncı
+    if (this.level >= 10 && room >= 3 && roll < 0.3) {
+      this._spawnRaider("bombardiman", { side, offset: { x: 0, hoverX: 0 } });
+      this._spawnRaider("akinci", { side, offset: { x: -2.5, y: 0.5, hoverX: -2.0, hoverY: 0.7 } });
+      this._spawnRaider("akinci", { side, offset: { x: 2.5, y: -0.4, hoverX: 2.0, hoverY: -0.5 } });
+      return 3;
+    }
+    // 6. bölümden sonra V düzeni
+    if (this.level >= 6 && room >= 2 && roll < 0.58) {
+      this._spawnRaider("akinci", { side, offset: { x: -1.5, y: -0.35, hoverX: -1.7, hoverY: -0.5 } });
+      this._spawnRaider("akinci", { side, offset: { x: 1.5, y: 0.35, hoverX: 1.7, hoverY: 0.5 } });
+      return 2;
+    }
+    return this._spawnRaider() ? 1 : 0;
   }
 
   _updateDefense(dt) {
@@ -284,6 +338,7 @@ export class PlaySession {
       this.hullAcc += dt;
       if (this.hullAcc > 0.5) {
         this.hullAcc = 0;
+        this._applyBeamPower();
         this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
       }
     }
@@ -313,7 +368,7 @@ export class PlaySession {
     }
     this.enemyTimer -= dt;
     if (this.enemyTimer <= 0) {
-      this._spawnRaider();
+      this._spawnRaidWave();
       this.enemyTimer = this._raidInterval() * rand(0.82, 1.18);
     }
   }
@@ -322,7 +377,12 @@ export class PlaySession {
     if (!this.active || this.clearing) return false;
     const dmg = Math.max(0, Number(amount) || 0);
     if (dmg <= 0) return false;
+    if (this.shieldTime > 0) {
+      this.cb.onShieldBlock?.(dmg, source);
+      return false;
+    }
     this.hp = Math.max(0, this.hp - dmg);
+    this._applyBeamPower();
     this.cb.onLighthouseHit?.(dmg, this.hp, this.maxHp, source);
     this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
     if (this.hp <= 0) {
@@ -343,6 +403,7 @@ export class PlaySession {
   repairLighthouse(heal, cost) {
     if (!this.active || this.hp >= this.maxHp) return false;
     this.hp = Math.min(this.maxHp, this.hp + Math.max(0, heal));
+    this._applyBeamPower();
     this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
     this.cb.onRepair?.({ heal, cost, hp: this.hp, maxHp: this.maxHp });
     return true;
@@ -517,8 +578,20 @@ export class PlaySession {
     ship.chargeTime = (SHIP_INFO[type]?.chargeTime) || 2.5;
     this.world.fleet.setCharge(ship, 0);
 
-    // acil kargo: süresi dolan gemi kaçar, seriyi bozar
-    if (!this.info.isStorm && this.level >= 2 && !SHIP_INFO[type]?.rare && Math.random() < 0.2) {
+    // kaçak altın kurye: hızlı geçer, yakalanırsa büyük ödül bırakır
+    const courier = !this.info.isStorm
+      && this.level >= 5
+      && !SHIP_INFO[type]?.rare
+      && Math.random() < COURIER_CHANCE;
+    if (courier) {
+      ship.courier = true;
+      ship.speed *= 1.5;
+      ship.reward = Math.round((SHIP_INFO[type]?.reward || 60) * 1.7);
+      ship.chargeTime = Math.max(1.15, ship.chargeTime * 0.82);
+      this.world.fleet.setCourier?.(ship);
+      this.cb.onCourier?.(ship);
+    } else if (!this.info.isStorm && this.level >= 2 && !SHIP_INFO[type]?.rare && Math.random() < 0.2) {
+      // acil kargo: süresi dolan gemi kaçar, seriyi bozar
       ship.urgent = true;
       ship.urgentMax = URGENT_TIME;
       ship.urgentTime = URGENT_TIME;
@@ -530,12 +603,61 @@ export class PlaySession {
     return ship;
   }
 
+  _lightFactor() {
+    const ratio = clamp(this.hp / Math.max(1, this.maxHp), 0, 1);
+    return { power: 0.72 + ratio * 0.28, width: 0.84 + ratio * 0.16 };
+  }
+
+  get lightStrength() {
+    return this._lightFactor().power;
+  }
+
+  _applyBeamPower() {
+    if (!this.world?.beam) return;
+    const light = this._lightFactor();
+    this.world.beam.setPower(this.mods.beamPower * light.power, this.mods.width * light.width);
+  }
+
+  _updateShield(dt) {
+    if (this.shieldCooldown > 0) this.shieldCooldown = Math.max(0, this.shieldCooldown - dt);
+    if (this.shieldTime > 0) {
+      this.shieldTime = Math.max(0, this.shieldTime - dt);
+      if (this.shieldTime <= 0) {
+        this.world.setShield?.(false);
+        this.cb.onShieldEnd?.();
+      }
+    }
+  }
+
+  activateShield() {
+    if (!this.active || this.clearing || this.shieldCooldown > 0) return false;
+    this.shieldTime = SHIELD_TIME;
+    this.shieldCooldown = SHIELD_COOLDOWN;
+    this.world.setShield?.(true);
+    this.cb.onShield?.();
+    return true;
+  }
+
+  _updateLensStun(dt) {
+    if (this.lensStun <= 0) return;
+    this.lensStun = Math.max(0, this.lensStun - dt);
+    if (this.lensStun <= 0) this.cb.onLensStun?.(false);
+  }
+
+  onLightningStrike() {
+    if (!this.active || !this.stormStarted) return;
+    this.lensStun = 1.15;
+    this.cb.onLensStun?.(true);
+  }
+
   _updateCharging(dt) {
     const beam = this.world.beam;
     const mods = this.mods;
     const origin = beam.origin;
     const dir = beam.dir;
     const ships = this.world.fleet.ships;
+    const light = this._lightFactor();
+    const stunMul = this.lensStun > 0 ? 0.42 : 1;
 
     // akıncılar ışığın içinde kalırsa yanar
     this.raiderHitAcc -= dt;
@@ -543,7 +665,7 @@ export class PlaySession {
       const raider = this.world.raiders?.hitTest(origin, dir, 30);
       if (raider) {
         this.raiderHitAcc = 0.1;
-        const dmg = 5.2 * this.mods.beamPower * (this.signalTime > 0 ? 1.4 : 1);
+        const dmg = 5.2 * this.mods.beamPower * light.power * (this.signalTime > 0 ? 1.4 : 1) * stunMul;
         const killed = this.world.raiders.damage(raider, dmg);
         this._center.copy(raider.group.position);
         this._center.y += 0.35;
@@ -572,7 +694,7 @@ export class PlaySession {
       if (t < 1.5 || t > 60) continue;
       this._closest.copy(origin).addScaledVector(dir, t);
       const dist = this._closest.distanceTo(this._center);
-      const hitR = (0.68 + t * 0.098 * mods.width) * mods.reach + ship.radius * 0.18;
+      const hitR = (0.68 + t * 0.098 * mods.width) * mods.reach * light.width + ship.radius * 0.18;
       ship.inBeam = dist < hitR;
       if (ship.inBeam && dist < best) {
         best = dist;
@@ -583,7 +705,7 @@ export class PlaySession {
     let lit = false;
     const stormMul = this.stormStarted ? mods.stormFill : 1;
     const signalMul = this.signalTime > 0 ? 1.85 : 1;
-    const baseRate = mods.charge * mods.beamPower * stormMul * signalMul;
+    const baseRate = mods.charge * mods.beamPower * light.power * stormMul * signalMul * stunMul;
     const rateFor = (ship) => baseRate / (ship.chargeTime || 2.5);
 
     for (const ship of ships) {
@@ -673,7 +795,11 @@ export class PlaySession {
     let gold = Math.round(shipGold(ship.type, this.level, ship.reward, this.mods) * comboMult);
     let stars = shipStars(this.level, this.mods, ship.type === "galleon" || ship.type === "whale");
     const urgent = Boolean(ship.urgent);
-    if (urgent) {
+    const courier = Boolean(ship.courier);
+    if (courier) {
+      stars += 2;
+      ship.courier = false;
+    } else if (urgent) {
       gold = Math.round(gold * 1.5);
       stars += 1;
       ship.urgent = false;
@@ -713,7 +839,7 @@ export class PlaySession {
     this.delivered += 1;
     this.audio.bell();
     if (stars > 0) this.audio.star();
-    this.cb.onDeliver?.(ship, gold, stars, { combo, mult: comboMult, urgent });
+    this.cb.onDeliver?.(ship, gold, stars, { combo, mult: comboMult, urgent, courier });
     this._progressRequest(ship);
 
     if (!this.stormStarted) {

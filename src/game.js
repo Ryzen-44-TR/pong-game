@@ -4,7 +4,7 @@ import { World } from "./world/scene.js";
 import { UI } from "./ui.js";
 import { AudioEngine } from "./core/audio.js";
 import { PlaySession, COMBO_TIME } from "./game/play.js";
-import { loadState, saveState, resetState } from "./core/save.js";
+import { loadState, saveState, resetState, dayKey, previousDayKey } from "./core/save.js";
 import {
   levelInfo, STATIONS, STATION_KEYS, META, META_KEYS, POWERS, LIGHT_MODES,
   stationCost, metaCost, rollPowers, computeMods,
@@ -58,6 +58,7 @@ export class Game {
     this.lastBeamAudio = -1;
     this.mods = computeMods(this.state);
     this.info = levelInfo(this.state.level);
+    this.ensureDaily();
     this._bindEvents();
   }
 
@@ -92,12 +93,18 @@ export class Game {
       };
       this.world.onStrike = () => {
         this.audio.lightning();
+        this.play?.onLightningStrike?.();
       };
       this.world.fleet.onExit = (ship) => {
         if (!ship.delivered && this.mode === "playing") {
           this.missedShips++;
           const broken = this.play?.breakCombo?.() || 0;
-          if (broken >= 3) this.ui.toast("Seri bozuldu", "bad");
+          if (ship.courier) {
+            this.ui.toast("Kaçak kurye kaçtı · seri bozuldu", "bad");
+            this.audio.miss();
+          } else if (broken >= 3) {
+            this.ui.toast("Seri bozuldu", "bad");
+          }
         }
       };
 
@@ -129,6 +136,13 @@ export class Game {
           },
           onSignal: () => this.onSignal(),
           onSignalEnd: () => this.ui.setSignal(this.play?.signalCooldown || 0, false),
+          onShield: () => this.onShield(),
+          onShieldBlock: (dmg) => this.onShieldBlock(dmg),
+          onShieldEnd: () => this.ui.setShield(this.play?.shieldCooldown || 0, false),
+          onCourier: (ship) => this.onCourier(ship),
+          onBossSpawn: (raider) => this.onBossSpawn(raider),
+          onBossShieldBreak: (raider) => this.onBossShieldBreak(raider),
+          onLensStun: (on) => this.ui.setLensStun(on),
           onRequest: (request) => this.ui.setRequest(request),
           onRequestProgress: (request) => this.ui.setRequest(request),
           onRequestComplete: (request) => this.onRequestComplete(request),
@@ -190,7 +204,10 @@ export class Game {
     this.ui.setCameraMode(this.state.camera);
     this.ui.setLightMode(this.state.lightMode);
     this.ui.setSignalVisible(false);
+    this.ui.setShieldVisible(false);
     this.ui.setRequest(null);
+    this.ui.hideDaily();
+    this.ui.setLensStun(false);
     this.ui.hideHull();
     this.audio.setMusicMode("title");
     this.audio.setMuted(this.state.muted);
@@ -269,6 +286,7 @@ export class Game {
   }
 
   startLevel(level) {
+    this.ensureDaily();
     this.state.level = level;
     this.state.bestLevel = Math.max(this.state.bestLevel || 1, level);
     this.info = levelInfo(level);
@@ -305,6 +323,10 @@ export class Game {
     this.ui.setRequest(null);
     this.ui.setSignal(0, false);
     this.ui.setSignalVisible(true);
+    this.ui.setShield(0, false);
+    this.ui.setShieldVisible(this.info.level >= 4);
+    this.ui.setDaily(this.state.daily);
+    this.ui.setLensStun(false);
 
     const newShip = this.info.level <= SHIP_ORDER.length ? SHIP_INFO[SHIP_ORDER[this.info.level - 1]]?.name : null;
     this.ui.banner(this.info, THEME_META[this.info.weather].name, newShip);
@@ -354,11 +376,23 @@ export class Game {
     this.state.codex[ship.type] = prevCount + 1;
     const discovered = prevCount === 0;
     if (discovered) this.state.stars += 2;
+    const allFound = SHIP_ORDER.every((key) => (this.state.codex[key] || 0) > 0);
+    const codexJustComplete = allFound && !this.state.codexComplete;
+    if (codexJustComplete) {
+      this.state.codexComplete = true;
+      this.refreshMods();
+    }
+    this.addDailyDelivery();
 
     if (screen.visible) {
       const goldText = `+${formatNumber(gold)} Altın${combo > 1 ? ` ×${combo}` : ""}`;
       this.ui.floater(goldText, { x: clamp(screen.x, 52, this.world.viewport.width - 52), y: clamp(screen.y, 90, this.world.viewport.height - 150) }, "gold");
-      if (info.urgent) {
+      if (info.courier) {
+        this.ui.floater("KAÇAK KURYE · BÜYÜK ÖDÜL", {
+          x: clamp(screen.x, 82, this.world.viewport.width - 82),
+          y: clamp(screen.y - 34, 74, this.world.viewport.height - 160),
+        }, "urgent");
+      } else if (info.urgent) {
         this.ui.floater("ACİL KARGO +%50", {
           x: clamp(screen.x, 62, this.world.viewport.width - 62),
           y: clamp(screen.y - 30, 74, this.world.viewport.height - 160),
@@ -375,10 +409,55 @@ export class Game {
       this.ui.toast(`Gemi Günlüğü · ${SHIP_INFO[ship.type].name} +2 yıldız`, "good");
       this.audio.chime(5);
     }
+    if (codexJustComplete) {
+      this.ui.toast("Gemi Günlüğü 10/10 · kalıcı +%12 altın", "good");
+      this.audio.levelUp();
+      this.ui.renderCodex(this.state);
+    }
+    if (info.courier) {
+      this.ui.toast("Kaçak kurye yakalandı · büyük ödül!", "good");
+    }
     this.ui.setCoins(this.state.coins);
     this.ui.setStars(this.state.stars);
     if (!this.info.isStorm) this.ui.setProgress(this.play.delivered, this.play.required);
     this.ui.updateUpgrades(this.state);
+    saveState(this.state);
+  }
+
+  ensureDaily() {
+    const today = dayKey();
+    let daily = this.state.daily;
+    if (!daily || typeof daily !== "object") {
+      daily = { date: today, delivered: 0, claimed: false, streak: 0 };
+      this.state.daily = daily;
+    }
+    if (daily.date !== today) {
+      const continued = daily.claimed && daily.date === previousDayKey(today);
+      const streak = continued ? Math.max(0, daily.streak || 0) : 0;
+      this.state.daily = { date: today, delivered: 0, claimed: false, streak };
+      daily = this.state.daily;
+      saveState(this.state, true);
+    }
+    this.ui?.setDaily(daily);
+    return daily;
+  }
+
+  addDailyDelivery() {
+    const daily = this.ensureDaily();
+    if (!daily || daily.claimed) {
+      this.ui?.setDaily(daily);
+      return;
+    }
+    daily.delivered = Math.min(3, (daily.delivered || 0) + 1);
+    if (daily.delivered >= 3) {
+      daily.claimed = true;
+      daily.streak = (daily.streak || 0) + 1;
+      this.state.stars += 3;
+      this.ui.toast("Günlük liman sözleşmesi tamam · +3 yıldız", "good");
+      this.ui.setStars(this.state.stars);
+      this.audio.star();
+    }
+    this.ui.setDaily(daily);
     saveState(this.state);
   }
 
@@ -396,6 +475,39 @@ export class Game {
       drag: 0.5,
       direction: new THREE.Vector3(0, 1, 0),
     });
+  }
+
+  onShield() {
+    this.audio.signal();
+    this.ui.toast("Acil kalkan açıldı · 6 saniye", "good");
+    this.ui.setShield(this.play?.shieldCooldown || 0, true);
+    this.world.addShake(0.06);
+  }
+
+  onShieldBlock(dmg) {
+    this.ui.setFlash(0.08);
+    this.ui.flashHull();
+    this.world.addShake(0.04);
+  }
+
+  onCourier(ship) {
+    if (this.mode !== "playing") return;
+    this.ui.toast("Kaçak Altın Kurye · yakala!", "warn");
+    this.audio.chime(6);
+  }
+
+  onBossSpawn() {
+    if (this.mode !== "playing") return;
+    this.ui.toast("AMİRAL AKINCI · önce kalkanını kır!", "bad");
+    this.audio.raiderAlert?.();
+    this.audio.setMusicEnergy(0.85);
+    this.world.addShake(0.08);
+  }
+
+  onBossShieldBreak() {
+    if (this.mode !== "playing") return;
+    this.ui.toast("Amiral kalkanı kırıldı · gövdeye yüklen", "good");
+    this.audio.chime(5);
   }
 
   onSignal() {
@@ -434,6 +546,11 @@ export class Game {
     if (!this.play.activateSignal()) this.audio.click();
   }
 
+  activateShield() {
+    if (!this.world || !this.play || this.mode !== "playing") return;
+    if (!this.play.activateShield()) this.audio.click();
+  }
+
   /* ---------------- fener savunması ---------------- */
   onHullChange(hp, maxHp, quote) {
     if (this.mode !== "playing" || this.introPending || !this.info || this.info.level < 4) {
@@ -456,6 +573,8 @@ export class Game {
     this.play.deactivate();
     this.ui.setRequest(null);
     this.ui.setSignalVisible(false);
+    this.ui.setShieldVisible(false);
+    this.ui.setLensStun(false);
     this.ui.setStormMode(false);
     this.ui.hideHull();
     this.ui.showDefeat({
@@ -479,8 +598,13 @@ export class Game {
 
   onRaiderDown(raider, reward) {
     if (this.mode !== "playing") return;
-    this.ui.toast(`Akıncı düşürüldü · +${formatNumber(reward)} altın`, "good");
-    this.audio.raiderDown?.();
+    if (raider?.type === "amiral") {
+      this.ui.toast(`Amiral düşürüldü · +${formatNumber(reward)} altın`, "good");
+      this.audio.levelUp();
+    } else {
+      this.ui.toast(`Akıncı düşürüldü · +${formatNumber(reward)} altın`, "good");
+      this.audio.raiderDown?.();
+    }
     this.ui.setCoins(this.state.coins);
   }
 
@@ -527,6 +651,8 @@ export class Game {
     this.play.deactivate();
     this.ui.setRequest(null);
     this.ui.setSignalVisible(false);
+    this.ui.setShieldVisible(false);
+    this.ui.setLensStun(false);
     this.ui.setProgress(info.required, info.required);
     this.ui.hideHint();
     this.ui.hideHull();
@@ -555,6 +681,8 @@ export class Game {
     this.audio.setMusicMode("reward");
     this.ui.setRequest(null);
     this.ui.setSignalVisible(false);
+    this.ui.setShieldVisible(false);
+    this.ui.setLensStun(false);
     this.ui.hideHull();
     this.ui.showReward({
       gold: rewards.gold,
@@ -585,7 +713,9 @@ export class Game {
     this.play.deactivate();
     this.audio.setMusicMode("paused");
     this.ui.setSignalVisible(false);
+    this.ui.setShieldVisible(false);
     this.ui.setRequest(null);
+    this.ui.setLensStun(false);
     this.ui.hideHint();
     const ids = rollPowers(3);
     this.ui.showPowerCards(ids, this.info.level, (id) => this.choosePower(id));
@@ -632,6 +762,8 @@ export class Game {
     this.world.clearFlash();
     this.ui.setFlash(0);
     this.ui.setSignalVisible(false);
+    this.ui.setShieldVisible(false);
+    this.ui.setLensStun(false);
     this.ui.showPause(this.state, this.info.level);
     this.audio.setMusicMode("paused");
     this.audio.click();
@@ -642,6 +774,9 @@ export class Game {
     this.mode = "playing";
     this.ui.hidePause();
     this.ui.setSignalVisible(true);
+    this.ui.setShieldVisible(this.info?.level >= 4);
+    this.ui.setShield(this.play?.shieldCooldown || 0, (this.play?.shieldTime || 0) > 0);
+    this.ui.setLensStun((this.play?.lensStun || 0) > 0);
     this.audio.setMusicMode(this.info?.isStorm ? "storm" : "playing");
     this.audio.click();
   }
@@ -651,6 +786,8 @@ export class Game {
     if (from === "paused") this.ui.hidePause();
     this.mode = "workshop";
     this.ui.setSignalVisible(false);
+    this.ui.setShieldVisible(false);
+    this.ui.setLensStun(false);
     this.audio.setMusicMode(from === "title" ? "title" : "paused");
     this.ui.showWorkshop(this.state);
     this.audio.click();
@@ -666,6 +803,9 @@ export class Game {
     } else if (this.workshopReturn === "playing") {
       this.mode = "playing";
       this.ui.setSignalVisible(true);
+      this.ui.setShieldVisible(this.info?.level >= 4);
+      this.ui.setShield(this.play?.shieldCooldown || 0, (this.play?.shieldTime || 0) > 0);
+      this.ui.setLensStun((this.play?.lensStun || 0) > 0);
       this.audio.setMusicMode(this.info?.isStorm ? "storm" : "playing");
     } else {
       this.mode = "title";
@@ -729,7 +869,7 @@ export class Game {
   refreshMods() {
     this.mods = computeMods(this.state);
     if (this.play) this.play.refreshMods();
-    if (this.world) this.world.beam.setPower(this.mods.beamPower, this.mods.width);
+    else if (this.world) this.world.beam.setPower(this.mods.beamPower, this.mods.width);
   }
 
   /* ============================================================
@@ -825,6 +965,7 @@ export class Game {
     ui.el.camBtn.addEventListener("click", () => this.toggleCamera());
     ui.el.lightChip.addEventListener("click", () => this.toggleLightMode());
     ui.el.signalBtn.addEventListener("click", () => this.activateSignal());
+    ui.el.shieldBtn?.addEventListener("click", () => this.activateShield());
     ui.el.repairBtn?.addEventListener("click", () => this.repairLighthouse());
     ui.el.defeatRetry?.addEventListener("click", () => this.retryAfterDefeat());
     ui.el.defeatTitleBtn?.addEventListener("click", () => {
@@ -942,7 +1083,7 @@ export class Game {
     const sim = {
       windSpeed: 1 + (this.world.stormActive ? 1.5 : 0) + state.stations.wind * 0.06,
       fuelLevel: state.stations.fuel,
-      beamPower: this.mods.beamPower,
+      beamPower: this.mods.beamPower * (this.play?.lightStrength ?? 1),
       beamBoost: this.mods.beamBoost,
       mirrorTarget: null,
       mirrorStrength: 0,
@@ -1002,6 +1143,7 @@ export class Game {
       if (this.play) {
         this.ui.setCombo(this.play.combo, this.play.comboTimer / COMBO_TIME);
         this.ui.setSignal(this.play.signalCooldown, this.play.signalTime > 0);
+        this.ui.setShield(this.play.shieldCooldown, this.play.shieldTime > 0);
         if (this.mode === "playing" && !this.introPending && this.info?.level >= 4) {
           const q = this.play.repairQuote();
           this.ui.setHull(this.play.hp, this.play.maxHp, q?.cost || 0, state.coins);

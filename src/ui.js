@@ -26,7 +26,9 @@ export class UI {
       "sheet", "sheetToggle", "toasts", "cameraToast", "flash", "upgradeCards",
       "comboChip", "comboLabel", "comboBar", "lightChip", "lightLabel",
       "codexList", "codexCount", "requestChip", "requestName", "requestDetail", "requestBar",
-      "signalBtn", "signalLabel", "signalBar", "hullLine", "hullBar", "hullText",
+      "dailyChip", "dailyDetail", "dailyBar",
+      "signalBtn", "signalLabel", "signalBar", "shieldBtn", "shieldLabel", "shieldBar",
+      "lensStun", "hullLine", "hullBar", "hullText",
       "repairBtn", "repairCost", "dangerVignette", "defeatOverlay", "defeatLevel",
       "defeatCoins", "defeatTower", "defeatRetry", "defeatTitleBtn",
     ];
@@ -218,6 +220,54 @@ export class UI {
     if (this.el.signalBtn) this.el.signalBtn.classList.toggle("hidden", !visible);
   }
 
+  setShield(cooldown = 0, active = false) {
+    const btn = this.el.shieldBtn;
+    if (!btn) return;
+    const cooling = cooldown > 0;
+    btn.classList.toggle("active", active);
+    btn.classList.toggle("cooling", cooling && !active);
+    btn.disabled = cooling && !active;
+    const ratio = active ? 1 : cooling ? clamp(1 - cooldown / 32, 0, 1) : 1;
+    btn.style.setProperty("--p", String(Math.round(ratio * 100)));
+    if (this.el.shieldLabel) {
+      setText(this.el.shieldLabel, active ? "KORU!" : cooling ? `${Math.ceil(cooldown)} sn` : "KALKAN");
+    }
+  }
+
+  setShieldVisible(visible) {
+    if (this.el.shieldBtn) this.el.shieldBtn.classList.toggle("hidden", !visible);
+  }
+
+  setDaily(daily) {
+    const chip = this.el.dailyChip;
+    if (!chip) return;
+    if (!daily) {
+      chip.classList.add("hidden");
+      return;
+    }
+    const done = Math.min(3, Math.max(0, daily.delivered || 0));
+    const claimed = Boolean(daily.claimed);
+    chip.classList.remove("hidden");
+    chip.classList.toggle("done", claimed);
+    const streak = daily.streak > 0 ? ` · seri ${daily.streak}` : "";
+    setText(
+      this.el.dailyDetail,
+      claimed
+        ? `Tamamlandı · +3 yıldız${streak}`
+        : `${done}/3 teslimat · +3 yıldız${streak}`
+    );
+    if (this.el.dailyBar) this.el.dailyBar.style.width = `${(done / 3) * 100}%`;
+  }
+
+  hideDaily() {
+    this.el.dailyChip?.classList.add("hidden");
+  }
+
+  setLensStun(on) {
+    this.el.lensStun?.classList.toggle("on", Boolean(on));
+    this.el.lensStun?.setAttribute("aria-hidden", on ? "false" : "true");
+  }
+
   setLightMode(mode) {
     const info = LIGHT_MODES[mode] || LIGHT_MODES.wide;
     const chip = this.el.lightChip;
@@ -356,7 +406,9 @@ export class UI {
         </div>`;
     }
     this.el.codexList.innerHTML = html;
-    setText(this.el.codexCount, `${found}/${SHIP_ORDER.length}`);
+    const complete = Boolean(state.codexComplete) || found >= SHIP_ORDER.length;
+    setText(this.el.codexCount, `${found}/${SHIP_ORDER.length}${complete ? " · +%12 altın" : ""}`);
+    this.el.codexCount?.classList.toggle("complete", complete);
   }
 
   hideWorkshop() {

@@ -222,7 +222,7 @@ export function computeMods(state) {
     width: (1 + 0.22 * (p.wide || 0) + meta.lens * 0.05 + st.fuel * 0.02) * lm.width,
     reach: 1 + 0.18 * (p.reach || 0) + meta.lens * 0.03,
     beamPower: (1 + 0.2 * (p.fuel || 0) + st.fuel * 0.1 + meta.lens * 0.08) * lm.power,
-    gold: (1 + 0.3 * (p.parcel || 0)) * lm.gold,
+    gold: (1 + 0.3 * (p.parcel || 0)) * lm.gold * (state.codexComplete ? 1.12 : 1),
     passive: (0.12 + 0.18 * st.wind) * (1 + 0.5 * (p.wind || 0) + meta.vane * 0.15),
     // fener savunması: akıncılar geldikçe kule zırhı can/onarım verir
     maxHp: 100 + (st.tower || 0) * 16,

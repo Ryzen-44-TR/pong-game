@@ -367,6 +367,26 @@ export class World {
     this.mirrorBeam.setOrigin(this.island.anchors.mirror);
     this.mirrorBeam.addTo(this.scene);
 
+    // acil kalkan: fenerin çevresinde altın bir kubbe
+    this.shieldMix = 0;
+    this.shieldActive = false;
+    this.shieldMat = new THREE.MeshBasicMaterial({
+      color: 0xffd27a,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      fog: false,
+    });
+    this.shieldDome = new THREE.Mesh(new THREE.SphereGeometry(5.9, 28, 18), this.shieldMat);
+    const lightAnchor = this.island.anchors.light;
+    this.shieldDome.position.set(lightAnchor.x, lightAnchor.y - 2.1, lightAnchor.z);
+    this.shieldDome.visible = false;
+    this.shieldDome.renderOrder = 13;
+    this.scene.add(this.shieldDome);
+
     this.fleet = new ShipFleet(this.mats, this.bank, this.camera);
     this.scene.add(this.fleet.root);
     this.scene.add(this.fleet.ringRoot);
@@ -720,6 +740,26 @@ export class World {
     if (this.onStrike) this.onStrike(strength);
   }
 
+  setShield(active) {
+    this.shieldActive = Boolean(active);
+    if (this.shieldActive && this.shieldDome) this.shieldDome.visible = true;
+  }
+
+  _updateShield(dt, time) {
+    if (!this.shieldDome) return;
+    const target = this.shieldActive ? 1 : 0;
+    this.shieldMix += (target - this.shieldMix) * Math.min(1, dt * 5.5);
+    if (this.shieldMix > 0.01 || this.shieldActive) {
+      this.shieldDome.visible = true;
+      const pulse = 0.82 + 0.18 * Math.sin(time * 4.2);
+      this.shieldMat.opacity = (0.055 + 0.14 * this.shieldMix) * pulse;
+      this.shieldDome.scale.setScalar(1 + (1 - this.shieldMix) * 0.1 + Math.sin(time * 3.1) * 0.012);
+      this.shieldDome.rotation.y += dt * 0.16;
+    } else {
+      this.shieldDome.visible = false;
+    }
+  }
+
   _updateStorm(dt, time) {
     this.flash = Math.max(0, this.flash - dt * 3.2);
     this.boltMat.opacity = Math.max(0, this.boltMat.opacity - dt * 5);
@@ -779,6 +819,7 @@ export class World {
 
     this.fleet.update(dt, time);
     this.raiders.update(dt, time);
+    this._updateShield(dt, time);
     this.sparks.update(dt);
     this.steam.update(dt);
 

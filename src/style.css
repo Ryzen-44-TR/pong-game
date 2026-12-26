@@ -308,6 +308,30 @@ button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2p
   50% { opacity: 1; }
 }
 
+/* şimşek sersemletmesi: kısa süreli mercek bulanıklığı */
+.lens-stun {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(190, 228, 255, 0) 30%, rgba(150, 205, 255, 0.2) 100%),
+    repeating-linear-gradient(112deg, rgba(190, 226, 255, 0.09) 0 2px, rgba(190, 226, 255, 0) 2px 16px);
+  transition: opacity 140ms ease-out;
+}
+.lens-stun.on {
+  opacity: 1;
+  backdrop-filter: blur(1.6px) saturate(0.78) brightness(0.94);
+  -webkit-backdrop-filter: blur(1.6px) saturate(0.78) brightness(0.94);
+  animation: lensStun 220ms ease-out;
+}
+@keyframes lensStun {
+  0% { opacity: 0; }
+  35% { opacity: 1; }
+  100% { opacity: 0.88; }
+}
+
 .hud-buttons { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 2; }
 .mini-buttons { display: flex; gap: 6px; }
 .icon-btn {
@@ -1478,6 +1502,81 @@ button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2p
   transition: width 200ms ease-out;
 }
 
+/* ---------------- günlük liman sözleşmesi ---------------- */
+.daily-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  padding: 4px 9px 4px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(150, 215, 226, 0.42);
+  background: linear-gradient(180deg, rgba(20, 42, 44, 0.86), rgba(10, 20, 22, 0.92));
+  color: #d8f1ea;
+  box-shadow: inset 0 1px 0 rgba(210, 247, 240, 0.12), 0 4px 14px rgba(0, 0, 0, 0.32);
+  transition: border-color 240ms, box-shadow 240ms;
+}
+.daily-chip.done {
+  border-color: #ffe0a0;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.24), 0 0 16px rgba(255, 210, 120, 0.2);
+}
+.daily-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: rgba(160, 232, 236, 0.1);
+  border: 1px solid rgba(180, 238, 238, 0.28);
+  color: #bff5ee;
+}
+.daily-icon .icon { width: 14px; height: 14px; }
+.daily-chip.done .daily-icon { color: #ffe4a0; border-color: rgba(255, 220, 140, 0.42); background: rgba(255, 210, 110, 0.12); }
+.daily-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.daily-copy b {
+  font-family: var(--font-display);
+  font-size: 0.56em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #d6f4ec;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.daily-copy span {
+  font-size: 0.52em;
+  letter-spacing: 0.01em;
+  color: #9dbdb7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.daily-chip.done .daily-copy span { color: #ffe0a1; }
+.daily-progress {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 4px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.daily-progress i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #62c9c5, #d7fff2);
+  transition: width 240ms ease-out;
+}
+.daily-chip.done .daily-progress i { background: linear-gradient(90deg, #d6a444, #fff0b0); }
+
 /* ---------------- fener sinyali ---------------- */
 .signal-btn {
   position: absolute;
@@ -1532,12 +1631,79 @@ button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2p
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.04); }
 }
+
+/* ---------------- acil kalkan ---------------- */
+.shield-btn {
+  position: absolute;
+  left: calc(4.5% + 72px);
+  bottom: calc(38% + 12px);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 1px solid rgba(150, 226, 232, 0.55);
+  background: radial-gradient(circle at 35% 30%, rgba(26, 60, 64, 0.96), rgba(7, 16, 20, 0.97));
+  color: #c9f8f2;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(210, 255, 250, 0.2);
+  touch-action: manipulation;
+  transition: transform 150ms, opacity 200ms, box-shadow 200ms, border-color 200ms;
+}
+.shield-btn .icon {
+  width: 21px;
+  height: 21px;
+  filter: drop-shadow(0 0 7px rgba(130, 235, 230, 0.55));
+}
+.shield-btn b {
+  font-family: var(--font-display);
+  font-size: 0.44em;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  line-height: 1;
+}
+.shield-btn:active { transform: scale(0.95); }
+.shield-btn.active {
+  border-color: #d7fff8;
+  box-shadow: 0 0 26px rgba(120, 238, 235, 0.5), inset 0 1px 0 rgba(225, 255, 250, 0.42);
+  animation: shieldPulse 850ms ease-in-out infinite;
+}
+.shield-btn.cooling { opacity: 0.78; }
+.shield-ring {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(#8cefe8 calc(var(--p, 100) * 1%), rgba(255, 255, 255, 0.13) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+.shield-btn.hidden { display: none !important; }
+@keyframes shieldPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
 @media (max-height: 700px) {
-  .signal-btn {
+  .signal-btn, .shield-btn {
     width: 56px;
     height: 56px;
     bottom: calc(40% + 8px);
   }
-  .signal-btn .icon { width: 19px; height: 19px; }
+  .signal-btn .icon, .shield-btn .icon { width: 19px; height: 19px; }
+  .shield-btn { left: calc(4.5% + 64px); }
   .request-chip { margin-top: 4px; }
+  .daily-chip { margin-top: 3px; }
+}
+
+
+/* gemi günlüğü 10/10 tamamlanma */
+#codexCount.complete {
+  color: #ffe3a0;
+  text-shadow: 0 0 12px rgba(255, 208, 110, 0.4);
+  font-size: 0.68em;
+  letter-spacing: 0.03em;
 }

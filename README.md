@@ -48,7 +48,19 @@ dikey 9:16 sahne olarak açılır.
 - **Akıncılar:** 4. bölümden itibaren karanlık hava araçları fenere dalış
   yapar. Fenerin canı azalır; ışığı akıncının üzerinde tutarak onu düşür
   (altın ödülü) veya Kule Zırhı ile onar. Can biterse bölüm baştan başlar;
-  altın, yıldız ve gemi günlüğü korunur.
+  altın, yıldız ve gemi günlüğü korunur. 6. bölümden sonra akıncılar V düzeni
+  ve eskortlu karışık konvoylar halinde de gelebilir.
+- **Hasarlı ışık:** Fenerin canı düştükçe hüzme gücü ve demeti zayıflar;
+  onarım yalnızca canı değil, ışığın toplama hızını da geri getirir.
+- **Acil kalkan:** 4. bölümden itibaren SİNYAL düğmesinin yanındaki kalkan
+  **6 saniye** boyunca akıncı hasarını keser. **32 saniyelik** bekleme süresi
+  vardır; fırtına öncesi saklamak işe yarar.
+- **Kaçak Altın Kurye:** 5. bölümden sonra altın halkalı, hızlı bir gemi
+  geçebilir. Yakalanırsa **1,7× altın + 2 yıldız**, kaçarsa seri bozulur.
+- **Günlük liman sözleşmesi:** Her gün **3 teslimat** yap; **+3 yıldız** ve
+  gün serisi kazan. Günlük sözleşme HUD'da takip edilir ve kayda yazılır.
+- **Gemi Günlüğü 10/10:** On gemi türünün tamamını keşfedince kalıcı
+  **+%12 altın** bonusu açılır.
 - **Yıldız Atölyesi:** Yıldız taşlarıyla kalıcı geliştirmeler al: Fener Merceği,
   Ada Rüzgarlığı, Yıldız Çekimi. **Gemi Günlüğü** de burada: her gemi türünün
   kaç kez teslim edildiğini gösterir; ilk keşif **+2 yıldız** kazandırır.
@@ -57,7 +69,9 @@ dikey 9:16 sahne olarak açılır.
   Fırtına Şahini, Altın Ejder ve Kutup Kalyonu. Her üç bölümde
   yeni bir hava durumu açılır. Her 5. bölümde bir güç kartı seçersin. Her 10.
   bölümde 25 saniyelik **Kara Fırtına** başlar; ışığı kesintisiz tutarak yıldız taşları ve büyük altın ödülü
-  kazanırsın.
+  kazanırsın. Fırtınanın başında **Amiral Akıncı** gelir: önce kalkanını kır,
+  sonra gövdesine yüklen. Şimşek çaktığında mercek kısa süre sersemler;
+  şarj ve akıncı hasarı yavaşlar.
 - **Duraklat:** Sağ üstteki menü, `Esc` veya `Space`. `M` sesi kapatır.
 - **Kamera:** Sağ üstteki kamera düğmesi geniş gökyüzü / yakın ada arasında
   geçiş yapar.
@@ -85,8 +99,8 @@ sıfırlayabilirsin.
   Canvas2D ile üretilir, harici görsel dosyası yoktur.
 - Hava durumları (gün batımı, alacakaranlık, kutup ışıkları, fırtına) arasında
   yumuşak geçiş; güneş, sis, bulut denizi ve ortam haritası birlikte değişir.
-- Seri, acil kargo ve ışık modu durumları da kayda (`lightMode`, `bestCombo`,
-  `codex`) dahil edilir.
+- Seri, acil kargo, ışık modu, günlük sözleşme ve gemi günlüğü tamamlanması
+  kayda (`lightMode`, `bestCombo`, `codex`, `codexComplete`, `daily`) dahil edilir.
 - WebAudio ile prosedürel rüzgar, fener uğultusu, şarj tınıları, teslimat zili
   ve gök gürültüsü.
 - **Uyarlanabilir müzik:** `src/core/music.js` içinde dosyasız, prosedürel bir
