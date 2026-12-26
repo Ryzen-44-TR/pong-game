@@ -10,4 +10,4 @@ __pycache__/
 *.pyc
 
 # Yerel test APK (dağıtım kopyası Downloads altında)
-gokyuzu-feneri-1.0.0.apk
+gokyuzu-feneri-*.apk

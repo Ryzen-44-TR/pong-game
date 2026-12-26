@@ -16,9 +16,10 @@ Bu turda oyunun **ilk açılış deneyimi**, **Android uyumluluğu** ve **paketl
 - Kare başına dizi/vektör üretimi azaltıldı; huzme hedefleri, ada bağlamı ve parçacık renkleri yeniden kullanılıyor.
 - Çevrimdışı altının iki kez verilmesine yol açabilecek kayıt zaman damgası yarışı kapatıldı; uygulama arka plana geçerken kayıt zorlanıyor.
 - **Düşük FPS'te oyun başlamıyor gibi görünme** sorunu giderildi: kamera girişi simülasyon zamanına bağlıydı ve `dt` sınırı yüzünden yavaş cihazda onlarca saniye sürebiliyordu. Artık gerçek süreyle en fazla 1,6 saniye.
-- **İmzalı ve doğrulanmış AAB** ve doğrudan kurulabilen **imzalı APK** üretildi: `com.gokyuzufeneri.game`, sürüm 1.0.0 (versionCode 1), minSdk 24, targetSdk 36.
+- Oyun içi **SİNYAL / KALKAN / ULTİ** düğmeleri ekranın ortasından alt kenara, ortalanmış tek sıraya taşındı; mola ekranına ilerlemeyi kaydeden **Ana menüye dön** düğmesi eklendi.
+- **İmzalı ve doğrulanmış AAB** ve doğrudan kurulabilen **imzalı APK** üretildi: `com.gokyuzufeneri.game`, sürüm 1.0.1 (versionCode 2), minSdk 24, targetSdk 36.
 
-**Kalan en önemli risk:** Paketleme ve imza doğrulaması otomatik araçlarla yapıldı; ancak bu ortamda **gerçek Android cihaz/emülatör ve Chromium tabanlı görsel test yok**. Yayından önce Play Console iç test kanalında en az bir gerçek cihazda WebGL2, çentikli ekran, geri tuşu ve arka plana alma senaryoları elle doğrulanmalı.
+**Kalan en önemli risk:** Paketleme ve imza doğrulaması otomatik araçlarla yapıldı; arayüz gerçek Chromium'da (WebGL, 390×844 / 360×640 / 844×390) üretim derlemesi üzerinden görsel olarak doğrulandı, ancak bu ortamda **gerçek Android cihaz/emülatör yok**. Yayından önce Play Console iç test kanalında en az bir gerçek cihazda WebGL2, çentikli ekran, geri tuşu ve arka plana alma senaryoları elle doğrulanmalı.
 
 ---
 
@@ -31,16 +32,17 @@ Bu turda oyunun **ilk açılış deneyimi**, **Android uyumluluğu** ve **paketl
 | 3 | **P0** | **Kapatıldı** | API 36'da `onBackPressed` güvenilir değil; geri tuşu uygulamayı beklenmedik şekilde kapatabilirdi. | `android/src/.../MainActivity.java:107-116` kayıt, `:196-212` tek giriş noktası; `src/main.js:16` JS sözleşmesi. |
 | 4 | **P0** | **Kapatıldı** | Çevrimdışı altın hesaplanıp `idle.at` yalnızca bellekte güncelleniyordu; uygulama 6 saniyelik otomatik kayıttan önce öldürülürse aynı süre tekrar ödül üretebiliyordu. | `src/game.js:99-120`; `idle.at` güncellenince `saveState(..., true)`. |
 | 4b | **P0** | **Kapatıldı** | Düşük FPS'te kamera girişi `dt` sınırı yüzünden çok uzuyor; oyun "OYNA" sonrası boş adada takılı görünüyordu. | `src/game.js:543, 1610-1622`; 1,6 sn gerçek süre sonunda `World.finishIntro()` (`src/world/scene.js:568`). |
+| 4c | **P1** | **Kapatıldı** | SİNYAL / KALKAN / ULTİ düğmeleri `#stage` içinde `bottom: calc(38% + 12px)` ile ekranın ortasında yüzüyor, ada ufkuyla çakışıyordu; mola ekranından ana menüye dönüş yoktu. | `index.html:265-284` `.battle-actions` alt kenarda ortalanmış tek sıra (güvenli alan dahil); düğmeler artık `position: relative` olduğu için `inset: -5px` halkaları kendi kutularına göre çizilir. `src/game.js:1156` `quitToMenu()`, `index.html:554` `#pauseMenuBtn`. |
 | 5 | **P1** | **Kapatıldı** | Kare başına yeni hedef dizisi, vektör ve renk üretimi GC baskısı yaratıyordu. | `src/world/scene.js:231, 881-896`; `src/world/raiders.js:343-349`; `src/world/ships.js:986-989`; `src/game/play.js:14-23`; `src/world/beam.js` yeniden kullanılan `_aimDir`. |
 | 6 | **P1** | **Kapatıldı** | Android arka plana alınca JS kaydı garanti değildi; süreç öldürülürse son ilerleme kaybolabilirdi. | `src/game.js:280-289` görünürlük kaydı, `:130-132` `saveNow()`, `MainActivity.java:176-182` `onPause` köprüsü. |
 | 7 | **P1** | **Kapatıldı** | Eski Android WebView'lerde `?.` / `??` sözdizimi ve `100dvh` birimi sorun çıkarabiliyordu. | `vite.config.js:15-18` → `target: "es2018"`; `src/style.css:6-17, 39, 65-74` → `100vh` tabanı + `@supports (height: 100dvh)` yükseltmesi. |
 | 8 | **P1** | Açık | WebGL bağlam kaybı (`webglcontextlost`) için geri kazanım yok. GPU sürücüsü veya bellek baskısı canvas'ı kalıcı olarak dondurabilir. | `src/game.js` yalnızca `resize` ve `visibilitychange` dinliyor. Öneri: `webglcontextlost` olayında `preventDefault()` + sahneyi yeniden kur veya kontrollü `location.reload()`; kullanıcıya bilgi ver. |
-| 9 | **P2** | Açık | `Game` sınıfı 1719 satıra ve 51 olay dinleyicisine ulaştı; tek sorumluluk sınırı zayıf. | `src/game.js:37`, `:1399` `_bindEvents`. Öneri: `InputController`, `BootSequence`, `ScreenRouter` ayrı modüllere; `dispose()` ile dinleyici temizliği. |
+| 9 | **P2** | Açık | `Game` sınıfı 1732 satıra ve 52 olay dinleyicisine ulaştı; tek sorumluluk sınırı zayıf. | `src/game.js:37`, `:1411` `_bindEvents`. Öneri: `InputController`, `BootSequence`, `ScreenRouter` ayrı modüllere; `dispose()` ile dinleyici temizliği. |
 | 10 | **P2** | Açık | `innerHTML` ile üretilen 12 arayüz parçası var. Bugün veriler sabit tablolardan/sayılardan geliyor; yine de şablon enjeksiyonuna açık bir yüzey. | `src/ui.js:133, 137, 146, 167, 253, 270, 704, 734, 762, 807, 809, 907`. Öneri: `document.createElement` + `textContent` yardımcıları veya `<template>`; en azından tek bir `escapeHtml()` noktası. |
 | 11 | **P2** | Açık | Otomatik testler depoda değil; jsdom koşumları `/tmp/browsertest` altında kaldı. CI'da tekrarlanamıyor. | Öneri: `tests/` altına Vitest + jsdom; kritik akışlar için Playwright (gerçek WebGL için Chromium). `package.json` içine `test` betiği. |
 | 12 | **P2** | Açık | Bozuk kayıt sessizce siliniyor; kullanıcı ilerlemesini kaybettiğini yalnızca konsoldan görebilir. | `src/core/save.js:158-166`. Öneri: ham JSON'u `...-bozuk` anahtarına yedekle ve ilk açılışta nazik bir bildirim göster. |
 | 13 | **P2** | Açık | `resetProgress()` tarayıcı `window.confirm` kutusuna bağlı; Android WebView'de görsel olarak tutarsız. | `src/game.js:1334-1339`. Öneri: mevcut modal diliyle özel onay ekranı. |
-| 14 | **P3** | Açık | `style.css` 2940 satır ve eski ekranlardan kalan yinelenen kurallar içeriyor. | Yeni yükleme kuralları EOF'ta değil, ilgili bölümde; yine de ölü `.overlay`/`.screen` kuralları temizlenmeli. |
+| 14 | **P3** | Açık | `style.css` 2958 satır ve eski ekranlardan kalan yinelenen kurallar içeriyor. | Yeni yükleme kuralları EOF'ta değil, ilgili bölümde; yine de ölü `.overlay`/`.screen` kuralları temizlenmeli. |
 | 15 | **P3** | Açık | `save.js` modül düzeyinde tek `pending`/`pendingTimer` tutuyor; aynı sayfada birden fazla `Game` örneği olursa yarışır. | `src/core/save.js:169-189`. Tek örnekli üretimde sorun değil; test/hot-reload için `WeakMap<state, timer>` daha güvenli. |
 
 ---
@@ -118,16 +120,16 @@ window.__gokyuzuBack(); // "handled" | "exit"
 | Alan | Değer |
 | --- | --- |
 | Paket adı | `com.gokyuzufeneri.game` |
-| Sürüm | `1.0.0` / versionCode `1` |
+| Sürüm | `1.0.1` / versionCode `2` |
 | Min SDK | `24` (Android 7.0) |
 | Hedef SDK | `36` (Android 16) |
 | Yönlendirme | `portrait`, `singleTask` |
 | İmza | Upload anahtarı, RSA 2048; JAR özetleri SHA-256, sertifika SHA384withRSA |
-| AAB boyutu | **1.259.740 bayt (≈1,2 MiB)** |
-| APK boyutu | **1.264.537 bayt (≈1,2 MiB)** |
+| AAB boyutu | **1.259.845 bayt (≈1,2 MiB)** |
+| APK boyutu | **1.264.561 bayt (≈1,2 MiB)** |
 | Giriş sayısı | **36** |
-| AAB SHA-256 | `c595df249403ddc72e5bcb0cfcff1df442f592c0a44d692dddfd2426800386f0` |
-| APK SHA-256 | `9ad0003c1edcf158ad68d60e7552684dc920e4789502b33eeef3696a8c5b0585` |
+| AAB SHA-256 | `ceaa3677fdaa5278ebf8a9fbad81df4fc9db6e33f3b32814b18e9e74a71d153d` |
+| APK SHA-256 | `e8315c90398390a290cec3d422e1b135b79cdafea6f90dca924b699379e82ee4` |
 
 **Doğrulamalar:**
 
@@ -184,13 +186,14 @@ window.__gokyuzuBack(); // "handled" | "exit"
 
 - `loading.mjs` — yükleme durumları, aria, hata/retry.
 - `ui4.mjs`, `logic.mjs`, `save3.mjs`, `daily.mjs`, `migrate.mjs`, `settings.mjs`, `uihit2.mjs`, `features.mjs` — jsdom regresyonları.
+- Chromium (SwiftShader) üretim önizlemesi — SİNYAL/KALKAN/ULTİ alt sırası üç farklı ekranda ortalanmış, koşum halkaları 70–72 px; mola → **Ana menüye dön** → başlık ve yeniden oyun akışı; konsol hatası yok.
 - `npm run build` — temiz.
 - `android/build.sh` — temiz, AAB üretildi.
 - `VerifyJar`, `keytool`, `openssl smime -verify`, `bundletool validate`, `aapt2 dump badging`.
 
 ### Kısıtlar
 
-- **Gerçek WebGL/Chromium testi yok.** jsdom harness'ı `@drawcall/webgl` ile sahte bağlam kullanıyor; `e2e.mjs` bu nedenle `unsupported texture source` hatası veriyor. Bu, uygulama hatası değil, test ortamının doku yükleme sınırı.
+- jsdom harness'ı `@drawcall/webgl` ile sahte bağlam kullanıyor; `e2e.mjs` bu nedenle `unsupported texture source` hatası veriyor. Gerçek WebGL doğrulaması Chromium/SwiftShader ile ayrıca yapıldı.
 - **Android emülatörü/cihazı yok.** AAB kurulumu ve dokunma/geri tuşu deneyimi fiziksel olarak test edilmedi.
 - **`bundletool build-apks`** sandbox `aapt2` izin hatası nedeniyle çalıştırılamadı; APK manifesti elle doğrulandı.
 
@@ -199,7 +202,7 @@ window.__gokyuzuBack(); // "handled" | "exit"
 ## 7. Yayın öncesi kontrol listesi
 
 1. Play Console'da **uygulama imzalama** ve yükleme anahtarı olarak `gokyuzu-upload.keystore` kullan.
-2. İç test kanalına `gokyuzu-feneri-1.0.0.aab` yükle; en az bir gerçek cihazda:
+2. İç test kanalına `gokyuzu-feneri-1.0.1.aab` yükle; en az bir gerçek cihazda:
    - WebGL2 sahnesi ve yükleme perdesi,
    - çentikli ekran güvenli alanı,
    - Android geri tuşu (başlık → çıkış, oyun → duraklat, ayarlar → kapat),
@@ -239,8 +242,8 @@ window.__gokyuzuBack(); // "handled" | "exit"
 
 ### Ek: AAB ve anahtar yolları
 
-- AAB (Play): `/home/user/Downloads/gokyuzu-feneri-1.0.0.aab`
-- APK (doğrudan kurulum): `/home/user/Downloads/gokyuzu-feneri-1.0.0.apk`
+- AAB (Play): `/home/user/Downloads/gokyuzu-feneri-1.0.1.aab`
+- APK (doğrudan kurulum): `/home/user/Downloads/gokyuzu-feneri-1.0.1.apk`
 - Keystore: `/home/user/Downloads/gokyuzu-upload.keystore`
 - Parola/parmak izi notu: `/home/user/Downloads/gokyuzu-feneri-imza-bilgileri.txt`
 

@@ -45,7 +45,8 @@ Alt sekmedeki dört düğme tek elle gezinir:
 | **Bölümler** | Gökyüzü rotası, sıradaki gemi türleri, kilitli bölümler ve **OYNA** düğmesi. |
 
 Bölüm içinde üstte yalnızca **bölüm numarası**, **fener can barı** ve fırtına
-çizgisi kalır; alt köşelerde sinyal, acil kalkan ve **ulti** düğmeleri bulunur.
+çizgisi kalır; alt kenarda ortalanmış tek sırada sinyal, acil kalkan ve **ulti**
+düğmeleri bulunur.
 Fırtına çizgisi son 5 saniyede turuncu renkte nabız atar ve sesli uyarı verir.
 Eski HUD kutuları kaldırıldı.
 
@@ -84,7 +85,7 @@ genişliği, şarj hızı ve yıldız taşı açılış bedeli vardır.
   **×1,5 altın + 1 yıldız**. Süresi dolan gemi kaçar ve seriyi bozar.
 - **Fener seç:** Fenerler ekranında yatay şeritten bir fener seç; KUŞAN ile
   hüzme rengini ve istatistiklerini değiştir, GELİŞTİR ile 20. seviyeye çıkar.
-- **Fener sinyali:** Sol alttaki yuvarlak düğme, **4 saniye** boyunca şarjı
+- **Fener sinyali:** Alt sıradaki SİNYAL düğmesi, **4 saniye** boyunca şarjı
   **%85 hızlandırır**; **18 saniyede** bir kullanılabilir. Acil kargo veya son
   bir gemiyi yetiştirmek için sakla.
 - **Liman talebi:** Arka planda ilerleyen liman talebi, istenen gemi türünden
@@ -126,6 +127,7 @@ genişliği, şarj hızı ve yıldız taşı açılış bedeli vardır.
   hedefler ve kazanılan yıldızlar gösterilir, en iyi sonuç kayda işlenir.
   Bölümler ekranındaki rota düğümlerinde 3 yıldız göstergesi bulunur.
 - **Duraklat:** Üstteki menü düğmesi, `Esc` veya `Space`. `M` sesi kapatır.
+  Mola ekranındaki **Ana menüye dön** ilerlemeyi kaydedip başlık ekranına döner.
 - **Ayarlar:** Sağ üstteki dişli düğmesi ses, grafik kalitesi, **hareketi
   azaltma** ve yolculuğu sıfırlama seçeneklerini açar. Hareket azaltma; kamera
   sarsıntısını, giriş kamera uçuşunu ve arayüz animasyonlarını kapatır.
@@ -184,7 +186,7 @@ ortam değişkenleriyle verilir.
 | Özellik | Değer |
 | --- | --- |
 | Paket | `com.gokyuzufeneri.game` |
-| Sürüm | `versionCode 1`, `versionName 1.0.0` |
+| Sürüm | `versionCode 2`, `versionName 1.0.1` |
 | Min / hedef SDK | **24 / 36** (Play'in 31 Ağustos 2026 sonrası zorunlu hedefi) |
 | Yönlendirme | Dikey, `singleTask`, `appCategory="game"` |
 | Varlıklar | `assets/public/`; `https://appassets.androidplatform.net/assets/public/index.html` üzerinden |
@@ -229,7 +231,7 @@ export KEY_ALIAS=upload
 
 Betik `npm run build` → `aapt2` → `javac`/`dx` → modül zip'i → `bundletool
 build-bundle` → imza → JAR imza doğrulaması → `bundletool validate` sırasını
-izler ve `android/build/Gokyuzu-Feneri-1.0.0.aab` üretir. `jarsigner` bu JDK'de
+izler ve `android/build/Gokyuzu-Feneri-1.0.1.aab` üretir. `jarsigner` bu JDK'de
 başarısız olursa `android/sign_aab.py` devreye girer; bu yol `KEY_PASS` ile
 `KEYSTORE_PASS`in aynı olmasını gerektirir. Üretim anahtarını depoya koyma.
 
@@ -240,10 +242,10 @@ için aynı modülden üretilen, **APK Signature Scheme v2/v3** ile imzalanmış
 evrensel APK teslim edilir:
 
 ```
-gokyuzu-feneri-1.0.0.apk
+gokyuzu-feneri-1.0.1.apk
 ```
 
-APK, AAB ile aynı paket adı/sürümü taşır (`com.gokyuzufeneri.game`, 1.0.0).
+APK, AAB ile aynı paket adı/sürümü taşır (`com.gokyuzufeneri.game`, 1.0.1).
 Android 7.0 ve üzeri (minSdk 24) cihazlara kurulabilir. Play Console'a AAB,
 telefon testi için APK kullanılmalıdır; ikisini aynı anahtarla imzala.
 

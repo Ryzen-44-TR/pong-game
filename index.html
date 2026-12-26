@@ -262,23 +262,25 @@
       </div>
     </header>
 
-    <button id="signalBtn" class="signal-btn hidden" aria-label="Fener sinyali gönder">
-      <span class="signal-ring" aria-hidden="true"><i id="signalBar"></i></span>
-      <svg class="icon"><use href="#i-bolt"/></svg>
-      <b id="signalLabel">SİNYAL</b>
-    </button>
+    <div id="battleActions" class="battle-actions">
+      <button id="signalBtn" class="signal-btn hidden" aria-label="Fener sinyali gönder">
+        <span class="signal-ring" aria-hidden="true"><i id="signalBar"></i></span>
+        <svg class="icon"><use href="#i-bolt"/></svg>
+        <b id="signalLabel">SİNYAL</b>
+      </button>
 
-    <button id="shieldBtn" class="shield-btn hidden" aria-label="Acil kalkanı aç">
-      <span class="shield-ring" aria-hidden="true"><i id="shieldBar"></i></span>
-      <svg class="icon"><use href="#i-shield"/></svg>
-      <b id="shieldLabel">KALKAN</b>
-    </button>
+      <button id="shieldBtn" class="shield-btn hidden" aria-label="Acil kalkanı aç">
+        <span class="shield-ring" aria-hidden="true"><i id="shieldBar"></i></span>
+        <svg class="icon"><use href="#i-shield"/></svg>
+        <b id="shieldLabel">KALKAN</b>
+      </button>
 
-    <button id="ultBtn" class="ult-btn hidden" aria-label="Fener ultisi">
-      <span class="ult-ring" aria-hidden="true"><i id="ultBar"></i></span>
-      <svg class="icon"><use id="ultIcon" href="#i-star"/></svg>
-      <b id="ultLabel">ULTİ</b>
-    </button>
+      <button id="ultBtn" class="ult-btn hidden" aria-label="Fener ultisi">
+        <span class="ult-ring" aria-hidden="true"><i id="ultBar"></i></span>
+        <svg class="icon"><use id="ultIcon" href="#i-star"/></svg>
+        <b id="ultLabel">ULTİ</b>
+      </button>
+    </div>
 
     <!-- ============ yükleme ============ -->
     <div id="loading" class="overlay loading-screen" aria-busy="true">
@@ -549,6 +551,7 @@
         <div class="pause-actions">
           <button id="resumeBtn" class="btn-primary">DEVAM ET</button>
           <button id="pauseWorkshopBtn" class="btn-secondary"><svg class="icon"><use href="#i-star"/></svg> Yıldız Atölyesi</button>
+          <button id="pauseMenuBtn" class="btn-secondary"><svg class="icon"><use href="#i-home"/></svg> Ana menüye dön</button>
           <div class="pause-row">
             <button id="qualityBtn" class="btn-ghost">Grafik: Yüksek</button>
             <button id="pauseSoundBtn" class="btn-ghost"><svg class="icon"><use href="#i-sound"/></svg> Ses</button>

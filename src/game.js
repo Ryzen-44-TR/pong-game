@@ -1153,6 +1153,18 @@ export class Game {
     this.audio.click();
   }
 
+  quitToMenu() {
+    if (this.mode !== "paused") return;
+    this.ui.hidePause();
+    this.pendingStart = false;
+    this.introPending = false;
+    this.dragging = false;
+    this.world.setDragging(false);
+    this.showTitle();
+    saveState(this.state, true);
+    this.audio.click();
+  }
+
   resume() {
     if (this.mode !== "paused") return;
     this.mode = "playing";
@@ -1487,6 +1499,7 @@ export class Game {
     ui.el.menuBtn.addEventListener("click", () => this.openPause());
     ui.el.resumeBtn.addEventListener("click", () => this.resume());
     ui.el.pauseWorkshopBtn.addEventListener("click", () => this.openWorkshop("paused"));
+    ui.el.pauseMenuBtn?.addEventListener("click", () => this.quitToMenu());
     ui.el.pauseSoundBtn.addEventListener("click", () => this.toggleSound());
     ui.el.qualityBtn.addEventListener("click", () => this.toggleQuality());
     ui.el.resetBtn.addEventListener("click", () => this.resetProgress());

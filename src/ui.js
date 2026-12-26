@@ -24,7 +24,7 @@ export class UI {
       "metaList", "powerOverlay", "powerCards", "powerSub", "rewardOverlay",
       "rewardKicker", "rewardTitle", "rewardMessage", "rewardGold", "rewardStars",
       "rewardLight", "rewardContinue", "pauseOverlay", "pauseLevel", "pauseCoins",
-      "pauseStars", "resumeBtn", "pauseWorkshopBtn", "qualityBtn", "pauseSoundBtn",
+      "pauseStars", "resumeBtn", "pauseWorkshopBtn", "pauseMenuBtn", "qualityBtn", "pauseSoundBtn",
       "resetBtn", "coinPill", "starPill", "coinValue", "starValue",
       "levelTitle", "levelBar", "levelCount", "camBtn", "soundBtn", "menuBtn",
       "weatherChip", "weatherLabel", "stormMeter", "stormPct", "stormBar", "stormTime",

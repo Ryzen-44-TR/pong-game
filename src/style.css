@@ -1951,10 +1951,6 @@ html.reduce-motion .loading-bar i::after {
 
 /* ---------------- fener sinyali ---------------- */
 .signal-btn {
-  position: absolute;
-  left: 4.5%;
-  bottom: calc(38% + 12px);
-  z-index: 35;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2006,10 +2002,6 @@ html.reduce-motion .loading-bar i::after {
 
 /* ---------------- acil kalkan ---------------- */
 .shield-btn {
-  position: absolute;
-  left: calc(4.5% + 72px);
-  bottom: calc(38% + 12px);
-  z-index: 35;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2063,10 +2055,8 @@ html.reduce-motion .loading-bar i::after {
   .signal-btn, .shield-btn {
     width: 56px;
     height: 56px;
-    bottom: calc(40% + 8px);
   }
   .signal-btn .icon, .shield-btn .icon { width: 19px; height: 19px; }
-  .shield-btn { left: calc(4.5% + 64px); }
   .request-chip { margin-top: 4px; }
   .daily-chip { margin-top: 3px; }
 }
@@ -2755,10 +2745,6 @@ html.reduce-motion .loading-bar i::after {
 
 /* ---------------- ulti düğmesi ---------------- */
 .ult-btn {
-  position: absolute;
-  right: 4.5%;
-  bottom: calc(38% + 12px);
-  z-index: 35;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2938,3 +2924,34 @@ html.reduce-motion *::after {
 .battle-storm.urgent .battle-storm-track i { background: linear-gradient(90deg, #ffb066, #fff0c0); box-shadow: 0 0 8px rgba(255, 170, 80, 0.9); }
 .battle-storm.urgent b { color: #ffe1b8; animation: stormLineUrge 900ms ease-in-out infinite; }
 @keyframes stormLineUrge { 0%, 100% { opacity: 1; } 50% { opacity: 0.42; } }
+
+/* ============================================================
+   SAVAŞ AKSİYONLARI — alt kenarda ortalanmış tek sıra
+   ============================================================ */
+.battle-actions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--safe-bottom) + 16px);
+  z-index: 35;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  pointer-events: none;
+}
+.battle-actions > .signal-btn,
+.battle-actions > .shield-btn,
+.battle-actions > .ult-btn {
+  /* rings are inset: -5px absolutely positioned, so the button must be their
+     containing block (a static flex item would let them size to the dock) */
+  position: relative;
+  pointer-events: auto;
+}
+@media (max-width: 380px) {
+  .battle-actions { gap: 8px; }
+}
+@media (max-height: 700px) {
+  .battle-actions { bottom: calc(var(--safe-bottom) + 10px); }
+}
+
