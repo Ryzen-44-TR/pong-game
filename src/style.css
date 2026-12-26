@@ -2380,3 +2380,189 @@ button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2p
 .settings-modal { width: min(88%, 350px); }
 .settings-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .settings-actions .btn-ghost, .settings-actions .btn-danger-ghost { width: 100%; justify-content: center; min-height: 46px; }
+
+/* ---------------- ulti düğmesi ---------------- */
+.ult-btn {
+  position: absolute;
+  right: 4.5%;
+  bottom: calc(38% + 12px);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 214, 132, 0.5);
+  background: radial-gradient(circle at 35% 30%, rgba(70, 45, 80, 0.96), rgba(12, 7, 18, 0.98));
+  color: #e9d6ff;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 236, 190, 0.18);
+  touch-action: manipulation;
+  transition: transform 150ms, opacity 200ms, box-shadow 200ms, border-color 200ms;
+}
+.ult-btn .icon { width: 22px; height: 22px; filter: drop-shadow(0 0 7px rgba(190, 150, 255, 0.6)); }
+.ult-btn b { font-family: var(--font-display); font-size: 0.42em; letter-spacing: 0.06em; line-height: 1; }
+.ult-btn:active { transform: scale(0.95); }
+.ult-btn.cooling { opacity: 0.72; }
+.ult-btn.ready {
+  border-color: #ffe7a8;
+  color: #fff2c8;
+  box-shadow: 0 0 26px rgba(255, 200, 110, 0.55), inset 0 1px 0 rgba(255, 244, 205, 0.4);
+  animation: ultPulse 850ms ease-in-out infinite;
+}
+.ult-ring {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(var(--ult, #d9b8ff) calc(var(--p, 0) * 1%), rgba(255, 255, 255, 0.12) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+.ult-btn.hidden { display: none !important; }
+@keyframes ultPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
+/* fırtına çizgisi: üst barla aynı hizada ince geri sayım */
+.battle-storm {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: min(76%, 220px);
+  min-width: 0;
+  color: #cfd8ff;
+}
+.battle-storm.hidden { display: none; }
+.battle-storm > .icon { width: 1em; height: 1em; flex: none; color: #aab8ff; }
+.battle-storm-track {
+  flex: 1;
+  height: 2px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.55);
+}
+.battle-storm-track i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #8fa2ff, #e0d4ff);
+  box-shadow: 0 0 6px rgba(160, 180, 255, 0.8);
+}
+.battle-storm b { flex: none; font-size: 0.42em; font-weight: 700; color: #d9defe; font-variant-numeric: tabular-nums; }
+
+/* ---------------- koleksiyon / ulti satırları ---------------- */
+.lh-collection, .lh-ult {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 2px;
+  font-size: 0.44em;
+  line-height: 1.25;
+  color: #c9b894;
+}
+.lh-collection b, .lh-ult b {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 0.86em;
+  letter-spacing: 0.08em;
+  color: #ffe0a0;
+}
+.lh-collection span, .lh-ult span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lh-ult .icon { width: 1.2em; height: 1.2em; flex: none; color: #e3c6ff; }
+.lh-ult { color: #d9c9f2; }
+
+/* ---------------- bölüm sonucu ---------------- */
+.level-result-modal { width: min(90%, 380px); text-align: center; }
+.result-stars { display: flex; justify-content: center; gap: 9px; margin: 7px 0 4px; }
+.result-star {
+  font-size: 1.8em;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.16);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+.result-star.lit { color: #ffe08a; text-shadow: 0 0 18px rgba(255, 190, 70, 0.9); }
+.goal-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 9px 0 14px;
+  padding: 0;
+  text-align: left;
+}
+.goal-list li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 26px;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+  color: #b9a98d;
+  font-size: 0.5em;
+}
+.goal-list li.met { color: #f4e6c8; border-color: rgba(220, 183, 110, 0.3); background: rgba(255, 208, 120, 0.06); }
+.goal-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.9em;
+  color: #8d7b5e;
+}
+.goal-list li.met .goal-mark { background: rgba(255, 205, 110, 0.18); color: #ffe0a0; }
+.level-result-modal .btn-primary { width: 100%; min-height: 48px; }
+
+/* ---------------- rota yıldızları ---------------- */
+.route-stars { display: flex; gap: 2px; margin-top: 1px; }
+.route-stars i { font-style: normal; font-size: 0.52em; line-height: 1; color: rgba(255, 255, 255, 0.16); }
+.route-stars i.lit { color: #ffd77a; text-shadow: 0 0 5px rgba(255, 200, 90, 0.6); }
+
+/* kısa ekran düzeltmeleri */
+@media (max-height: 700px) {
+  .ult-btn { width: 58px; height: 58px; bottom: calc(40% + 8px); }
+  .ult-btn .icon { width: 20px; height: 20px; }
+}
+@media (max-height: 620px) {
+  .lh-desc { display: none; }
+  .lh-collection, .lh-ult { font-size: 0.42em; }
+  .route-stars i { font-size: 0.48em; }
+  .result-star { font-size: 1.5em; }
+  .goal-list { margin: 6px 0 10px; gap: 4px; }
+  .goal-list li { min-height: 22px; padding: 3px 6px; font-size: 0.46em; }
+}
+
+/* ---------------- azaltılmış hareket ---------------- */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+.chapter-goals { font-size: 0.43em; line-height: 1.35; color: #8f7c62; margin-top: 2px; }
+.route-copy > .route-stars { font-size: 0.52em; overflow: visible; }
+.route-stars i { font-size: 1em; }
+.chapter-head .chapter-goals { font-size: 0.43em; letter-spacing: 0.01em; color: #8f7c62; line-height: 1.35; }
+.battle-storm.urgent { color: #ffd0a0; }
+.battle-storm.urgent .battle-storm-track i { background: linear-gradient(90deg, #ffb066, #fff0c0); box-shadow: 0 0 8px rgba(255, 170, 80, 0.9); }
+.battle-storm.urgent b { color: #ffe1b8; animation: stormLineUrge 900ms ease-in-out infinite; }
+@keyframes stormLineUrge { 0%, 100% { opacity: 1; } 50% { opacity: 0.42; } }

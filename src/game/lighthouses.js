@@ -213,6 +213,104 @@ export const LIGHTHOUSES = [
   },
 ];
 
+/* ============================================================
+   Fener ultileri: her elementin ayrı aktif yeteneği var.
+   Şarj, teslimat, kritik ve akıncı indirmeyle dolar.
+   ============================================================ */
+
+export const ULTIMATES = {
+  solar: {
+    name: "Gün Patlaması",
+    icon: "star",
+    color: 0xffc266,
+    desc: "Tüm gemilere +%45 şarj; akıncılara 30 hasar.",
+  },
+  electric: {
+    name: "Zincir Şimşeği",
+    icon: "bolt",
+    color: 0xffa95c,
+    desc: "Tüm akıncılara 48 hasar; gemilere +%30 şarj.",
+  },
+  ice: {
+    name: "Buz Halkası",
+    icon: "crystal",
+    color: 0x8fdcff,
+    desc: "Gemileri 5 sn yavaşlatır; +%35 şarj ve 22 hasar.",
+  },
+  wind: {
+    name: "Rüzgar Dalgası",
+    icon: "wind",
+    color: 0xa8e8d8,
+    desc: "Gemilere +%40 şarj; akıncıları geri savurur.",
+  },
+  storm: {
+    name: "Fırtına Patlaması",
+    icon: "storm",
+    color: 0xc7b4ff,
+    desc: "Tüm akıncılara 70 hasar; gemilere +%35 şarj.",
+  },
+  amber: {
+    name: "Kehribar Ateşi",
+    icon: "sunset",
+    color: 0xffb066,
+    desc: "Akıncılara 44 hasar; gemilere +%28 şarj.",
+  },
+  moon: {
+    name: "Ay Çekimi",
+    icon: "moon",
+    color: 0xcfe0ff,
+    desc: "Tüm gemilere +%50 şarj ve 3 sn yavaşlatma.",
+  },
+  star: {
+    name: "Yıldız Yağmuru",
+    icon: "star",
+    color: 0xffe08a,
+    desc: "Akıncılara 55 hasar; gemilere +%32 şarj.",
+  },
+  aurora: {
+    name: "Kutup Fırtınası",
+    icon: "lighthouse",
+    color: 0x9fffd8,
+    desc: "Gemilere +%42 şarj, 4 sn yavaşlatma ve 16 hasar.",
+  },
+  dawn: {
+    name: "Şafak Doğuşu",
+    icon: "lighthouse",
+    color: 0xffe6a6,
+    desc: "Gemilere +%55 şarj; feneri 8 can onarır.",
+  },
+};
+
+export const ULTIMATE_BY_ELEMENT = ULTIMATES;
+
+export function ultimateForElement(element) {
+  return ULTIMATES[element] || ULTIMATES.solar;
+}
+
+/* Koleksiyon kilometre taşları: 3 / 6 / 10 açılan fener. */
+export const COLLECTION_TIERS = [
+  { need: 3, charge: 0.05, label: "+%5 şarj hızı" },
+  { need: 6, damage: 0.08, label: "+%8 hüzme hasarı" },
+  { need: 10, gold: 0.10, crit: 0.01, label: "+%10 altın · +%1 kritik" },
+];
+
+export function collectionBonus(state) {
+  const count = Array.isArray(state?.lanterns?.unlocked) ? state.lanterns.unlocked.length : 1;
+  const out = { count, charge: 0, damage: 0, gold: 0, crit: 0, active: [], next: null };
+  for (const tier of COLLECTION_TIERS) {
+    if (count >= tier.need) {
+      out.charge += tier.charge || 0;
+      out.damage += tier.damage || 0;
+      out.gold += tier.gold || 0;
+      out.crit += tier.crit || 0;
+      out.active.push(tier);
+    } else if (!out.next) {
+      out.next = tier;
+    }
+  }
+  return out;
+}
+
 export const LANTERN_IDS = LIGHTHOUSES.map((l) => l.id);
 export const LANTERN_BY_ID = Object.fromEntries(LIGHTHOUSES.map((l) => [l.id, l]));
 export const DEFAULT_LANTERN = "sun";

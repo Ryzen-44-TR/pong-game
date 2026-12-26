@@ -227,6 +227,7 @@ export class World {
     this.onThunder = null;
     this.onStrike = null;
     this.dragging = false;
+    this.reduceMotion = false;
 
     this._initRenderer();
     this._initCamera();
@@ -540,6 +541,14 @@ export class World {
   }
 
   startIntro() {
+    if (this.reduceMotion) {
+      this.cam.intro.active = false;
+      this.beam.resetAim(true);
+      this.cam.tiltAz = 0;
+      this.cam.tiltElev = 0;
+      this.cam.roll = 0;
+      return;
+    }
     this.cam.intro.active = true;
     this.cam.intro.t = 0;
     this.cam.intro.fromAz = this.cam.azimuth - 0.72;
@@ -557,7 +566,13 @@ export class World {
     this.cam.idle = idle;
   }
 
+  setReducedMotion(on) {
+    this.reduceMotion = Boolean(on);
+    if (this.reduceMotion) this.cam.shake = 0;
+  }
+
   addShake(amount) {
+    if (this.reduceMotion) return;
     this.cam.shake = Math.min(0.5, this.cam.shake + amount);
   }
 
@@ -864,9 +879,12 @@ export class World {
     this.island.update(time, dt, {
       steamPool: this.steam,
       windSpeed: sim.windSpeed ?? 1,
+      windLevel: sim.windLevel ?? 0,
+      mirrorLevel: sim.mirrorLevel ?? 0,
       fuelLevel: sim.fuelLevel ?? 0,
       beamPower: sim.beamPower ?? 1,
     });
+    this.mirrorBeam.setOrigin(this.island.anchors.mirror);
 
     this.beam.update(dt, time, this.fleet.ships.concat(this.raiders.aimTargets()), sim.beamBoost ?? 0);
     this.mirrorBeam.update(dt, time);

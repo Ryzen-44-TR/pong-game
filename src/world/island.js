@@ -789,6 +789,89 @@ export class Island {
     this.anchors.windmill = new THREE.Vector3(-5.05, 0.04 + 3.68 * 1.2, 0.5);
     this.anchors.mirror = new THREE.Vector3(1.45, 1.34 + 1.62 * 1.22, 0.85);
     this.anchors.fuel = new THREE.Vector3(4.15, 0.04 + 2.2 * 1.12, -1.15);
+
+    this._buildStationTiers();
+  }
+
+  /* Seviyeye göre büyüyen istasyonlar: taban ölçeği + üç görsel kademe. */
+  _buildStationTiers() {
+    this.stationTiers = { wind: [], mirror: [], fuel: [] };
+
+    // Rüzgar Gülü: seviye 3/6/9'da direklere ek yelkenler
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const a = (i / 3) * TAU + 0.5;
+      g.position.set(Math.cos(a) * 0.86, 1.55 + i * 0.18, Math.sin(a) * 0.86);
+      place(new THREE.CylinderGeometry(0.018, 0.024, 0.8, 5), this.mats.woodDark, { pos: [0, 0.4, 0], parent: g });
+      const sail = place(new THREE.BoxGeometry(0.02, 0.34, 0.5), this.mats.sail, { pos: [0, 0.64, 0.27], parent: g });
+      sail.rotation.y = 0.3;
+      const knob = place(new THREE.SphereGeometry(0.045, 8, 6), this.mats.brass, { pos: [0, 0.82, 0], parent: g });
+      void knob;
+      g.visible = false;
+      this.windmill.group.add(g);
+      this.stationTiers.wind.push({ obj: g, need: 3 + i * 3 });
+    }
+
+    // Kristal Ayna: seviye 3/6/9'da çevrede yüzen kristal parçaları
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const a = (i / 3) * TAU;
+      g.position.set(Math.cos(a) * 0.95, 0.62 + i * 0.16, Math.sin(a) * 0.95);
+      const shard = place(new THREE.IcosahedronGeometry(0.14, 0), this.mats.crystal, { parent: g });
+      shard.scale.set(0.65, 1.5, 0.65);
+      shard.rotation.z = a;
+      const glow = glowSprite(this.bank.glow, 0x9be8ff, 0.8, 0.7);
+      glow.position.y = 0.1;
+      g.add(glow);
+      g.visible = false;
+      this.mirror.group.add(g);
+      this.stationTiers.mirror.push({ obj: g, need: 3 + i * 3 });
+    }
+
+    // Yakıt Deposu: seviye 3/6/9'da yan tanklar ve bağlantı boruları
+    for (let i = 0; i < 3; i++) {
+      const g = new THREE.Group();
+      const side = i % 2 === 0 ? -1 : 1;
+      g.position.set(side * (0.92 + i * 0.1), 0.54 + i * 0.06, -0.2 + (i === 2 ? 0.6 : 0));
+      const tank = place(new THREE.CapsuleGeometry(0.2, 0.42, 6, 12), this.mats.brass, { parent: g });
+      tank.rotation.z = side * 0.08;
+      place(new THREE.TorusGeometry(0.2, 0.018, 5, 16), this.mats.brassDark, { pos: [0, 0.1, 0], rot: [Math.PI / 2, 0, 0], parent: g });
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.035, 0.62, 6), this.mats.brassDark);
+      pipe.position.set(-side * 0.24, 0.12, 0);
+      pipe.rotation.z = side * 0.75;
+      g.add(pipe);
+      g.visible = false;
+      this.fuel.group.add(g);
+      this.stationTiers.fuel.push({ obj: g, need: 3 + i * 3 });
+    }
+  }
+
+  _updateStationGrowth(dt, ctx = {}) {
+    const levels = {
+      wind: Math.max(0, Number(ctx.windLevel) || 0),
+      mirror: Math.max(0, Number(ctx.mirrorLevel) || 0),
+      fuel: Math.max(0, Number(ctx.fuelLevel) || 0),
+    };
+    const bases = { wind: 1.2, mirror: 1.22, fuel: 1.12 };
+    const targets = {
+      wind: bases.wind * (1 + Math.min(12, levels.wind) * 0.014),
+      mirror: bases.mirror * (1 + Math.min(12, levels.mirror) * 0.014),
+      fuel: bases.fuel * (1 + Math.min(12, levels.fuel) * 0.014),
+    };
+    const lerp = Math.min(1, Math.max(0, dt * 2.4));
+    const groups = { wind: this.windmill.group, mirror: this.mirror.group, fuel: this.fuel.group };
+    for (const key of ["wind", "mirror", "fuel"]) {
+      const group = groups[key];
+      const next = group.scale.x + (targets[key] - group.scale.x) * lerp;
+      group.scale.setScalar(next);
+      for (const tier of this.stationTiers[key]) {
+        const want = levels[key] >= tier.need;
+        if (tier.obj.visible !== want) tier.obj.visible = want;
+      }
+      if (key === "wind") this.anchors.windmill.y = 0.04 + 3.68 * next;
+      if (key === "mirror") this.anchors.mirror.y = 1.34 + 1.62 * next;
+      if (key === "fuel") this.anchors.fuel.y = 0.04 + 2.2 * next;
+    }
   }
 
   /* ---------------- toz zerreleri ---------------- */
@@ -947,6 +1030,7 @@ export class Island {
     this.windmill.update(t, dt, { windSpeed });
     this.mirror.update(t, dt);
     this.fuel.update(t, dt, { steamPool: ctx.steamPool, fuelLevel: ctx.fuelLevel ?? 0 });
+    this._updateStationGrowth(dt, ctx);
 
     // toz zerreleri
     if (this.motePoints) {

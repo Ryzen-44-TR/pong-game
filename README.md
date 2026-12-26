@@ -32,8 +32,10 @@ Alt sekmedeki dört düğme tek elle gezinir:
 | **Fenerler** | Dönen 3B fener vitrini, dört istatistik, yatay 10 fener şeridi, **KUŞAN** / **GELİŞTİR**. |
 | **Bölümler** | Gökyüzü rotası, sıradaki gemi türleri, kilitli bölümler ve **OYNA** düğmesi. |
 
-Bölüm içinde üstte yalnızca **bölüm numarası** ve **fener can barı** kalır; alt
-köşelerde sinyal ve acil kalkan düğmeleri bulunur. Eski HUD kutuları kaldırıldı.
+Bölüm içinde üstte yalnızca **bölüm numarası**, **fener can barı** ve fırtına
+çizgisi kalır; alt köşelerde sinyal, acil kalkan ve **ulti** düğmeleri bulunur.
+Fırtına çizgisi son 5 saniyede turuncu renkte nabız atar ve sesli uyarı verir.
+Eski HUD kutuları kaldırıldı.
 
 ## Fener sistemi
 
@@ -47,6 +49,14 @@ genişliği, şarj hızı ve yıldız taşı açılış bedeli vardır.
 - Kritik vuruşlar altın, buz vuruşları açık mavi hasar sayısı olarak geminin
   üstünde uçar; fener hasarı kırmızı sayı ve kamera sarsıntısı üretir.
 - Kuşanılan fenerin rengi oyun içi hüzmeye ve menü vitrinine yansır.
+- **Fener ultisi:** Her fenerin elementine göre bir ulti vardır (Gün Patlaması,
+  Zincir Şimşeği, Buz Halkası...). Sağ alttaki **ULTİ** düğmesi şarjla dolar;
+  teslimat, akıncı düşürme ve kritik vuruşlar şarj kazandırır. Hazır olduğunda
+  düğme parlar ve tek dokunuşla tüm gemilere şarj, akıncılara hasar, yavaşlatma,
+  savurma veya can onarımı uygular.
+- **Koleksiyon bonusu:** 3/6/10 fener açtığında kalıcı sırasıyla **+%5 şarj**,
+  **+%8 hasar**, **+%10 altın · +%1 kritik** kazanırsın. Fenerler ekranında
+  ilerleme ve sıradaki eşik görünür.
 
 ## Nasıl oynanır?
 
@@ -98,14 +108,20 @@ genişliği, şarj hızı ve yıldız taşı açılış bedeli vardır.
   kazanırsın. Fırtınanın başında **Amiral Akıncı** gelir: önce kalkanını kır,
   sonra gövdesine yüklen. Şimşek çaktığında mercek kısa süre sersemler;
   şarj ve akıncı hasarı yavaşlar.
+- **Bölüm hedefleri:** Her bölümün üç hedefi vardır (teslimat, seri ve süre;
+  4. bölümden itibaren süre yerine fener canı; fırtına bölümlerinde süreklilik ve
+  can). Tamamlanan her hedef **1 yıldız taşı** verir; bölüm sonu ekranında
+  hedefler ve kazanılan yıldızlar gösterilir, en iyi sonuç kayda işlenir.
+  Bölümler ekranındaki rota düğümlerinde 3 yıldız göstergesi bulunur.
 - **Duraklat:** Üstteki menü düğmesi, `Esc` veya `Space`. `M` sesi kapatır.
-- **Ayarlar:** Sağ üstteki dişli düğmesi ses, grafik kalitesi ve yolculuğu
-  sıfırlama seçeneklerini açar.
+- **Ayarlar:** Sağ üstteki dişli düğmesi ses, grafik kalitesi, **hareketi
+  azaltma** ve yolculuğu sıfırlama seçeneklerini açar. Hareket azaltma; kamera
+  sarsıntısını, giriş kamera uçuşunu ve arayüz animasyonlarını kapatır.
 
 Oyun her teslimatta ve düzenli aralıklarla cihaza otomatik kaydedilir
-(`localStorage`, `gokyuzu-feneri-save-v1`, kayıt biçimi v2; fenerler ve boşta
-altın dahil). Yolculuğu duraklatma menüsünden
-sıfırlayabilirsin.
+(`localStorage`, `gokyuzu-feneri-save-v1`, kayıt biçimi v3; fenerler, bölüm
+yıldızları, hareket tercihi ve boşta altın dahil). Yolculuğu duraklatma
+menüsünden sıfırlayabilirsin.
 
 ## Teknik yapı
 
@@ -115,7 +131,7 @@ sıfırlayabilirsin.
 | `src/style.css` | Mobil öncelikli arayüz, 9:16 sahne, güvenli alanlar |
 | `src/main.js` | Giriş: fontlar, `Game.boot()` |
 | `src/game.js` | Oyun akışı, modlar, girişler, RAF döngüsü, otomatik kalite |
-| `src/game/play.js` | Gemi üretimi, huzme isabeti, şarj/teslimat, fırtına |
+| `src/game/play.js` | Gemi üretimi, huzme isabeti, şarj/teslimat, ulti, fırtına |
 | `src/game/content.js` | İstasyonlar, ışık modları, kalıcı geliştirmeler, güç kartları, ekonomi |
 | `src/game/lighthouses.js` | 10 fenerin renk/istatistik/açılış/yükseltme tablosu |
 | `src/world/lighthouseShowcase.js` | Fenerler ekranındaki dönen 3B vitrin |
@@ -130,8 +146,11 @@ sıfırlayabilirsin.
   yumuşak geçiş; güneş, sis, bulut denizi ve ortam haritası birlikte değişir.
 - Seri, acil kargo, ışık modu, günlük sözleşme ve gemi günlüğü tamamlanması
   kayda (`lightMode`, `bestCombo`, `codex`, `codexComplete`, `daily`) dahil edilir.
-- Fener kuşanımı, seviyeleri ve boşta altın (`lanterns`, `idle`) v2 kayıtta
-  saklanır; eski kayıtlar otomatik taşınır.
+- Fener kuşanımı, seviyeleri, bölüm başına en iyi yıldızlar (`levelStars`),
+  hareket tercihi (`reduceMotion`) ve boşta altın (`lanterns`, `idle`) v3
+  kayıtta saklanır; eski kayıtlar otomatik taşınır.
+- Ada istasyonları seviyeyle büyür: 3/6/9 kademelerinde yeni yelken, kristal
+  ve yakıt tankları görünür; ayna huzmesi büyüyen ankraja bağlı kalır.
 - WebAudio ile prosedürel rüzgar, fener uğultusu, şarj tınıları, teslimat zili
   ve gök gürültüsü.
 - **Uyarlanabilir müzik:** `src/core/music.js` içinde dosyasız, prosedürel bir

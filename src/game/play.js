@@ -4,6 +4,7 @@ import {
   computeMods, randomShipType, shipGold, shipStars, stormRewards,
 } from "./content.js";
 import { SHIP_INFO } from "../world/ships.js";
+import { ultimateForElement } from "./lighthouses.js";
 
 /* ============================================================
    Oynanış: gemi üretimi, huzme isabeti, şarj, teslimat,
@@ -23,6 +24,10 @@ export const REQUEST_TIME = 45;
 export const SHIELD_TIME = 6;
 export const SHIELD_COOLDOWN = 32;
 export const COURIER_CHANCE = 0.11;
+export const ULT_START = 0.55;
+export const ULT_DELIVER = 0.16;
+export const ULT_RAIDER = 0.08;
+export const ULT_CRIT = 0.012;
 
 export class PlaySession {
   constructor({ world, state, audio, callbacks }) {
@@ -61,12 +66,18 @@ export class PlaySession {
     this.clearing = false;
     this.completed = false;
     this.clearTimer = 0;
+    this.clearAt = 0;
     this.delivered = 0;
     this.required = 0;
     this.spawnTimer = 1;
     this.passiveAcc = 0;
     this.hitTick = 0;
     this.hudAcc = 0;
+    this.ultCharge = ULT_START;
+    this.ult = null;
+    this.ultName = "";
+    this.ultUsed = 0;
+    this.ultTimer = 0;
     this.stormStarted = false;
     this.stormTime = 0;
     this.stormLightTime = 0;
@@ -110,6 +121,8 @@ export class PlaySession {
     this.maxHp = this.mods.maxHp;
     this.hp = this.maxHp;
     this.raidersDown = 0;
+    this.ult = ultimateForElement(this.mods.lantern?.cfg?.element || "solar");
+    this.ultName = this.ult?.name || "Ulti";
     this.world.raiders?.clear?.();
     this.world.setStorm(false);
     this.world.setShield?.(false);
@@ -202,7 +215,14 @@ export class PlaySession {
         this.completed = true;
         this.active = false;
         this.world.setStorm(false);
-        this.cb.onLevelClear?.(this.info, { delivered: this.delivered, bestCombo: this.bestComboThisLevel });
+        this.cb.onLevelClear?.(this.info, {
+          delivered: this.delivered,
+          bestCombo: this.bestComboThisLevel,
+          elapsed: this.clearAt || this.time,
+          hp: this.hp,
+          maxHp: this.maxHp,
+          raidersDown: this.raidersDown,
+        });
       }
       return;
     }
@@ -216,6 +236,8 @@ export class PlaySession {
     this._updateRequest(dt);
     this._updateUrgent(dt);
     this._updateCombo(dt);
+    this.addUltCharge(dt * 0.006, false);
+    if (this.ultTimer > 0) this.ultTimer = Math.max(0, this.ultTimer - dt);
 
     if (this.stormStarted) {
       this.stormTime += dt;
@@ -242,6 +264,11 @@ export class PlaySession {
           continuity,
           delivered: this.stormDelivered,
           lightTime: this.stormLightTime,
+          elapsed: this.time,
+          bestCombo: this.bestComboThisLevel,
+          hp: this.hp,
+          maxHp: this.maxHp,
+          raidersDown: this.raidersDown,
         });
       }
     }
@@ -417,6 +444,7 @@ export class PlaySession {
 
   _onRaiderKilled(r) {
     this.raidersDown += 1;
+    this.addUltCharge(ULT_RAIDER, false);
     const reward = r?.reward || 0;
     if (reward > 0) {
       this.state.coins += reward;
@@ -538,6 +566,95 @@ export class PlaySession {
       this.combo = 0;
       this.comboTimer = 0;
     }
+  }
+
+  addUltCharge(amount, notify = true) {
+    if (!this.active || this.clearing) return;
+    const before = this.ultCharge;
+    this.ultCharge = Math.min(1, Math.max(0, this.ultCharge + (Number(amount) || 0)));
+    if (notify && before < 1 && this.ultCharge >= 1) this.cb.onUltReady?.(this.ult);
+  }
+
+  useUltimate() {
+    if (!this.active || this.clearing || this.ultCharge < 1) return null;
+    const cfg = this.ult || ultimateForElement(this.mods.lantern?.cfg?.element || "solar");
+    const element = this.mods.lantern?.cfg?.element || "solar";
+    this.ultCharge = 0;
+    this.ultTimer = 0.9;
+    this.ultUsed += 1;
+
+    const ships = this.world.fleet.ships.filter((s) => s && !s.delivered && !s.removed);
+    const chargeShips = (amount, limit = Infinity) => {
+      let n = 0;
+      for (const ship of ships) {
+        if (n >= limit || this.clearing || this.completed) break;
+        ship.charge = Math.min(1, (ship.charge || 0) + amount);
+        ship.litTimer = 0.22;
+        this.world.fleet.setCharge(ship, ship.charge);
+        if (ship.charge >= 1) this._deliver(ship);
+        n++;
+      }
+    };
+    const damageRaiders = (amount) => {
+      const list = this.world.raiders?.list ? [...this.world.raiders.list] : [];
+      for (const raider of list) {
+        if (!raider?.alive) continue;
+        this.world.raiders.damage(raider, amount);
+      }
+    };
+
+    if (element === "solar") {
+      chargeShips(0.45);
+      damageRaiders(30);
+    } else if (element === "electric") {
+      damageRaiders(48);
+      chargeShips(0.30);
+    } else if (element === "ice") {
+      for (const ship of ships) this.world.fleet.applySlow(ship, 5, 0.55);
+      chargeShips(0.35);
+      damageRaiders(22);
+    } else if (element === "wind") {
+      chargeShips(0.40);
+      const list = this.world.raiders?.list ? [...this.world.raiders.list] : [];
+      for (const raider of list) {
+        if (raider?.alive) raider.group.position.x += raider.side * 4.5;
+      }
+    } else if (element === "storm") {
+      damageRaiders(70);
+      chargeShips(0.35);
+    } else if (element === "amber") {
+      damageRaiders(44);
+      chargeShips(0.28);
+    } else if (element === "moon") {
+      chargeShips(0.50);
+      for (const ship of ships) this.world.fleet.applySlow(ship, 3, 0.68);
+    } else if (element === "star") {
+      damageRaiders(55);
+      chargeShips(0.32);
+    } else if (element === "aurora") {
+      chargeShips(0.42);
+      for (const ship of ships) this.world.fleet.applySlow(ship, 4, 0.62);
+      damageRaiders(16);
+    } else if (element === "dawn") {
+      chargeShips(0.55);
+      this.hp = Math.min(this.maxHp, this.hp + 8);
+      this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
+    }
+
+    const origin = this.world.beam?.origin || new THREE.Vector3(0, 12, 0);
+    this.world.sparks?.emit(origin.clone(), {
+      count: 44,
+      color: new THREE.Color(cfg.color || 0xffd27a),
+      speed: 3.6,
+      spread: 1.8,
+      size: [0.12, 0.34],
+      life: [0.6, 1.4],
+      gravity: 0.25,
+      drag: 0.7,
+    });
+    this.world.addShake?.(0.07);
+    this.cb.onUltimate?.(cfg, element);
+    return cfg;
   }
 
   breakCombo() {
@@ -721,6 +838,7 @@ export class PlaySession {
       if (element === "ice") this.world.fleet.applySlow?.(primary, 1.6, 0.75);
       if (element === "wind") primary.group.position.x -= primary.dir * 0.16;
       if (crit) {
+        this.addUltCharge(ULT_CRIT, false);
         primary.charge = Math.min(1, primary.charge + 0.028);
         if (element === "dawn") {
           for (const other of ships) {
@@ -873,6 +991,7 @@ export class PlaySession {
     this.state.stars += stars;
     this.state.delivered += 1;
     this.state.totalGold += gold;
+    this.addUltCharge(ULT_DELIVER, false);
     if (this.stormStarted) this.stormDelivered += 1;
 
     this._center.copy(ship.group.position);
@@ -912,6 +1031,7 @@ export class PlaySession {
       if (this.delivered >= this.required) {
         this.clearing = true;
         this.clearTimer = 1.0;
+        this.clearAt = this.time;
         this.cb.onLevelCompleteSoon?.(this.info);
       }
     } else {

@@ -333,6 +333,15 @@ export class AudioEngine {
     });
   }
 
+  ultimate() {
+    if (!this.ready) return;
+    [261.63, 392, 523.25, 783.99, 1046.5, 1567.98].forEach((f, i) => {
+      this._tone(f, { type: i % 2 ? "triangle" : "sine", dur: 1.2 - i * 0.08, peak: 0.085 - i * 0.008, delay: i * 0.045 });
+    });
+    this._tone(65.41, { type: "sine", dur: 1.45, peak: 0.10, slideTo: 130.81 });
+    this._noiseBurst({ dur: 1.1, peak: 0.045, type: "highpass", freq: 1800 });
+  }
+
   levelUp() {
     if (!this.ready) return;
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
@@ -355,6 +364,14 @@ export class AudioEngine {
     if (!this.ready) return;
     this._noiseBurst({ dur: 0.28, peak: 0.12, type: "highpass", freq: 1800, q: 0.4 });
     this._noiseBurst({ dur: 0.5, peak: 0.05, type: "bandpass", freq: 900, delay: 0.03, q: 0.6 });
+  }
+
+  stormWarn() {
+    if (!this.ready) return;
+    [392, 466.16, 392].forEach((f, i) => {
+      this._tone(f, { type: "triangle", dur: 0.22, peak: 0.075, delay: i * 0.24 });
+    });
+    this._noiseBurst({ dur: 0.55, peak: 0.022, type: "highpass", freq: 2600 });
   }
 
   stormStart() {

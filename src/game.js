@@ -7,7 +7,7 @@ import { PlaySession, COMBO_TIME } from "./game/play.js";
 import { loadState, saveState, resetState, dayKey, previousDayKey } from "./core/save.js";
 import {
   levelInfo, STATIONS, STATION_KEYS, META, META_KEYS, POWERS, LIGHT_MODES,
-  stationCost, metaCost, rollPowers, computeMods,
+  stationCost, metaCost, rollPowers, computeMods, evaluateLevelGoals,
 } from "./game/content.js";
 import { SHIP_INFO, SHIP_ORDER } from "./world/ships.js";
 import {
@@ -66,6 +66,11 @@ export class Game {
     this.howtoReturn = "menu";
     this.settingsReturn = "menu";
     this.hitSfxAcc = 0;
+    this.menuAcc = 0;
+    this.pendingLevelResult = null;
+    this.currentResult = null;
+    this.ultWasReady = false;
+    this.stormWarned = false;
     this.idleAcc = 0;
     ensureLanternState(this.state);
     this.selectedLantern = equippedLantern(this.state);
@@ -151,6 +156,8 @@ export class Game {
 
       const quality = this.state.quality === "balanced" ? "balanced" : "high";
       this.world = new World(this.canvas, bank, { quality });
+      this.world.setReducedMotion(this.state.reduceMotion);
+      this.ui.setReducedMotion(this.state.reduceMotion);
       this.world.onFlash = (v) => this.ui.setFlash(v);
       this.world.onThunder = () => {
         this.audio.thunder(rand(0.25, 0.85));
@@ -185,8 +192,14 @@ export class Game {
             this.ui.setCoins(this.state.coins);
             this.ui.setStars(this.state.stars);
           },
-          onStormTick: (remaining, elapsed, continuity, delivered) =>
-            this.ui.setStormProgress(elapsed, remaining, continuity),
+          onStormTick: (remaining, elapsed, continuity, delivered) => {
+            this.ui.setStormProgress(elapsed, remaining, continuity);
+            if (!this.stormWarned && remaining > 0 && remaining <= 5) {
+              this.stormWarned = true;
+              this.ui.toast("Fırtına · son 5 sn", "warn");
+              this.audio.stormWarn?.();
+            }
+          },
           onStormStart: () => this.onStormStart(),
           onStormEnd: (rewards, stats) => this.onStormEnd(rewards, stats),
           onStormDelivery: () => {},
@@ -218,6 +231,10 @@ export class Game {
           onShipHit: (ship, damage, crit, element) => this.onShipHit(ship, damage, crit, element),
           onRaiderDown: (raider, reward) => this.onRaiderDown(raider, reward),
           onRepair: (info) => this.onRepair(info),
+          onUltReady: (cfg) => {
+            this.ui.toast(`${cfg?.name || "Ulti"} hazır · dokun ve kullan`, "good");
+            this.audio.chime(3);
+          },
         },
       });
 
@@ -263,7 +280,11 @@ export class Game {
   showTitle() {
     this.mode = "title";
     this.appScreen = "menu";
+    this.pendingLevelResult = null;
+    this.currentResult = null;
     this.ui.hideHUD();
+    this.ui.hideSettings();
+    this.ui.hideLevelResult();
     this.ui.showScreen("menu");
     this.ui.showTitle();
     this.ui.setActiveTab("menu");
@@ -272,6 +293,7 @@ export class Game {
     this.ui.setLightMode(this.state.lightMode);
     this.ui.setSignalVisible(false);
     this.ui.setShieldVisible(false);
+    this.ui.setUltimateVisible(false);
     this.ui.setRequest(null);
     this.ui.hideDaily();
     this.ui.setLensStun(false);
@@ -495,6 +517,7 @@ export class Game {
     saveState(this.state, true);
     this.mode = "playing";
     this.introPending = true;
+    this.stormWarned = false;
     this.pendingNextAt = 0;
     this.pendingCardsAt = 0;
 
@@ -520,6 +543,9 @@ export class Game {
     this.ui.setHull(this.play.hp, this.play.maxHp, 0, this.state.coins);
     this.ui.setProgress(0, this.info.required);
     this.ui.setStormMode(this.info.isStorm);
+    if (this.info.isStorm) {
+      this.ui.setStormProgress(0, this.info.stormDuration || 25, 0);
+    }
     this.ui.setWeather(THEME_META[this.info.weather]);
     this.ui.updateUpgrades(this.state);
     this.ui.hideHint();
@@ -529,6 +555,10 @@ export class Game {
     this.ui.setRequest(null);
     this.ui.setSignal(0, false);
     this.ui.setSignalVisible(true);
+    this.ui.setUltimateConfig(this.play.ult);
+    this.ui.setUltimate(this.play.ultCharge, this.play.ultCharge >= 1);
+    this.ui.setUltimateVisible(true);
+    this.ultWasReady = this.play.ultCharge >= 1;
     this.ui.setShield(0, false);
     this.ui.setShieldVisible(this.info.level >= 4);
     this.ui.setDaily(this.state.daily);
@@ -559,6 +589,7 @@ export class Game {
   }
 
   onStormStart() {
+    this.stormWarned = false;
     this.ui.setStormMode(true);
     this.ui.toast("Kara Fırtına başladı · 25 saniye", "bad");
     this.audio.stormStart();
@@ -669,6 +700,7 @@ export class Game {
 
   onLevelCompleteSoon(info) {
     this.ui.toast("Bölüm tamamlandı!", "good");
+    this.ui.setUltimateVisible(false);
     const p = new THREE.Vector3(0, 10.5, 0);
     this.world.sparks.emit(p, {
       count: 40,
@@ -761,6 +793,24 @@ export class Game {
     if (!this.play.activateShield()) this.audio.click();
   }
 
+  activateUltimate() {
+    if (!this.world || !this.play || this.mode !== "playing" || this.introPending) return;
+    const charge = this.play.ultCharge || 0;
+    if (charge < 1) {
+      this.ui.toast(`Ulti şarjı %${Math.round(charge * 100)}`, "warn");
+      this.audio.click();
+      return;
+    }
+    const cfg = this.play.useUltimate();
+    if (!cfg) return;
+    if (this.mode !== "playing") return;
+    this.ultWasReady = false;
+    this.ui.setUltimate(0, false);
+    this.ui.toast(`${cfg.name} · ${cfg.desc}`, "good");
+    this.audio.ultimate?.();
+    this.audio.setMusicEnergy(0.7);
+  }
+
   /* ---------------- fener savunması ---------------- */
   onHullChange(hp, maxHp, quote) {
     if (this.mode !== "playing" || !this.info) {
@@ -816,6 +866,7 @@ export class Game {
     this.ui.setRequest(null);
     this.ui.setSignalVisible(false);
     this.ui.setShieldVisible(false);
+    this.ui.setUltimateVisible(false);
     this.ui.setLensStun(false);
     this.ui.setStormMode(false);
     this.ui.hideHull();
@@ -879,6 +930,66 @@ export class Game {
     this.startLevel(this.info.level);
   }
 
+  recordLevelResult(level, stats = {}) {
+    const hp = Number(stats.hp);
+    const maxHp = Number(stats.maxHp);
+    const hpRatio = Number.isFinite(hp) && Number.isFinite(maxHp) && maxHp > 0 ? hp / maxHp : 1;
+    const goals = evaluateLevelGoals(level, {
+      clear: true,
+      bestCombo: stats.bestCombo ?? this.play?.bestComboThisLevel ?? 0,
+      elapsed: stats.elapsed ?? this.play?.time ?? 0,
+      hpRatio,
+      continuity: stats.continuity ?? 0,
+    });
+    const earned = goals.filter((g) => g.met).length;
+    if (!this.state.levelStars || typeof this.state.levelStars !== "object") this.state.levelStars = {};
+    const previous = Math.max(0, Math.min(3, Number(this.state.levelStars[level]) || 0));
+    const best = Math.max(previous, earned);
+    const starBonus = Math.max(0, best - previous);
+    this.state.levelStars[level] = best;
+    if (starBonus > 0) this.state.stars += starBonus;
+    saveState(this.state, true);
+    this.ui.setStars(this.state.stars);
+    if (starBonus > 0) {
+      this.ui.toast(`Bölüm hedefi · +${starBonus} yıldız taşı`, "good");
+      this.audio.star?.();
+    }
+    return {
+      level,
+      goals,
+      earned,
+      best,
+      previous,
+      starBonus,
+      isStorm: Boolean(levelInfo(level).isStorm),
+    };
+  }
+
+  showLevelResultNow(result) {
+    if (!result) return;
+    this.pendingLevelResult = null;
+    this.currentResult = result;
+    this.mode = "levelResult";
+    this.ui.setSignalVisible(false);
+    this.ui.setShieldVisible(false);
+    this.ui.setUltimateVisible(false);
+    this.ui.setLensStun(false);
+    this.ui.setRequest(null);
+    this.ui.hideHull();
+    this.ui.showLevelResult(result);
+  }
+
+  continueLevelResult() {
+    if (this.mode !== "levelResult") return;
+    this.ui.hideLevelResult();
+    this.mode = "transition";
+    this.audio.click();
+    const level = this.currentResult?.level ?? this.info.level;
+    this.currentResult = null;
+    if (level % 5 === 0) this.showPowerCards();
+    else this.advanceLevel();
+  }
+
   onLevelClear(info, stats) {
     if (this.mode !== "playing") return;
     const bestCombo = stats?.bestCombo || 0;
@@ -898,14 +1009,9 @@ export class Game {
     this.ui.setProgress(info.required, info.required);
     this.ui.hideHint();
     this.ui.hideHull();
-
-    if (info.level % 5 === 0) {
-      this.mode = "transition";
-      this.pendingCardsAt = this.time + 0.9;
-    } else {
-      this.mode = "transition";
-      this.pendingNextAt = this.time + 1.35;
-    }
+    this.ui.setUltimateVisible(false);
+    const result = this.recordLevelResult(info.level, stats);
+    this.showLevelResultNow(result);
   }
 
   onStormEnd(rewards, stats) {
@@ -926,6 +1032,12 @@ export class Game {
     this.ui.setShieldVisible(false);
     this.ui.setLensStun(false);
     this.ui.hideHull();
+    this.ui.setUltimateVisible(false);
+    this.pendingLevelResult = this.recordLevelResult(this.info.level, {
+      ...stats,
+      hp: stats.hp ?? this.play?.hp,
+      maxHp: stats.maxHp ?? this.play?.maxHp,
+    });
     this.ui.showReward({
       gold: rewards.gold,
       stars: rewards.stars,
@@ -956,6 +1068,7 @@ export class Game {
     this.audio.setMusicMode("paused");
     this.ui.setSignalVisible(false);
     this.ui.setShieldVisible(false);
+    this.ui.setUltimateVisible(false);
     this.ui.setRequest(null);
     this.ui.setLensStun(false);
     this.ui.hideHint();
@@ -987,6 +1100,10 @@ export class Game {
   onStormRewardContinue() {
     this.audio.click();
     this.ui.hideReward();
+    if (this.pendingLevelResult) {
+      this.showLevelResultNow(this.pendingLevelResult);
+      return;
+    }
     if (this.info.level % 5 === 0) {
       this.showPowerCards();
     } else {
@@ -1005,6 +1122,7 @@ export class Game {
     this.ui.setFlash(0);
     this.ui.setSignalVisible(false);
     this.ui.setShieldVisible(false);
+    this.ui.setUltimateVisible(false);
     this.ui.setLensStun(false);
     this.ui.showPause(this.state, this.info.level);
     this.audio.setMusicMode("paused");
@@ -1016,6 +1134,8 @@ export class Game {
     this.mode = "playing";
     this.ui.hidePause();
     this.ui.setSignalVisible(true);
+    this.ui.setUltimateVisible(true);
+    this.ui.setUltimate(this.play?.ultCharge || 0, (this.play?.ultCharge || 0) >= 1);
     this.ui.setShieldVisible(this.info?.level >= 4);
     this.ui.setShield(this.play?.shieldCooldown || 0, (this.play?.shieldTime || 0) > 0);
     this.ui.setLensStun((this.play?.lensStun || 0) > 0);
@@ -1048,6 +1168,7 @@ export class Game {
     this.mode = "workshop";
     this.ui.setSignalVisible(false);
     this.ui.setShieldVisible(false);
+    this.ui.setUltimateVisible(false);
     this.ui.setLensStun(false);
     this.audio.setMusicMode(from === "title" ? "title" : "paused");
     this.ui.showWorkshop(this.state);
@@ -1064,6 +1185,8 @@ export class Game {
     } else if (this.workshopReturn === "playing") {
       this.mode = "playing";
       this.ui.setSignalVisible(true);
+      this.ui.setUltimateVisible(true);
+      this.ui.setUltimate(this.play?.ultCharge || 0, (this.play?.ultCharge || 0) >= 1);
       this.ui.setShieldVisible(this.info?.level >= 4);
       this.ui.setShield(this.play?.shieldCooldown || 0, (this.play?.shieldTime || 0) > 0);
       this.ui.setLensStun((this.play?.lensStun || 0) > 0);
@@ -1175,6 +1298,15 @@ export class Game {
     saveState(this.state);
   }
 
+  toggleReducedMotion() {
+    this.state.reduceMotion = !this.state.reduceMotion;
+    this.world?.setReducedMotion(this.state.reduceMotion);
+    this.ui.setReducedMotion(this.state.reduceMotion);
+    this.ui.toast(this.state.reduceMotion ? "Hareket azaltıldı" : "Hareket tam", "");
+    saveState(this.state);
+    this.audio.click();
+  }
+
   resetProgress() {
     const ok = window.confirm("Tüm ilerlemen, altınların ve yıldız taşların silinecek. Emin misin?");
     if (!ok) return;
@@ -1192,7 +1324,10 @@ export class Game {
     ui.el.closeSettings?.addEventListener("click", () => this.closeSettings());
     ui.el.setSoundBtn?.addEventListener("click", () => this.toggleSound());
     ui.el.setQualityBtn?.addEventListener("click", () => this.toggleQuality());
+    ui.el.setMotionBtn?.addEventListener("click", () => this.toggleReducedMotion());
     ui.el.setResetBtn?.addEventListener("click", () => this.resetProgress());
+    ui.el.ultBtn?.addEventListener("click", () => this.activateUltimate());
+    ui.el.resultContinue?.addEventListener("click", () => this.continueLevelResult());
     const closeHowto = () => {
       this.state.tutorialSeen = true;
       saveState(this.state, true);
@@ -1361,9 +1496,17 @@ export class Game {
      Döngü
      ============================================================ */
   loop(now) {
-    const dt = Math.min(0.05, Math.max(0.0001, (now - this.lastFrame) / 1000));
+    const raw = Math.max(0.0001, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     this.time = now / 1000;
+    const menuMode = this.mode !== "playing" && this.mode !== "transition";
+    this.menuAcc += Math.min(0.05, raw);
+    if (menuMode && this.menuAcc < 1 / 30) {
+      requestAnimationFrame((t) => this.loop(t));
+      return;
+    }
+    const dt = Math.min(0.05, menuMode ? this.menuAcc : raw);
+    this.menuAcc = 0;
     try {
       this.tick(dt);
       this.world.render();
@@ -1377,6 +1520,8 @@ export class Game {
     const state = this.state;
     const sim = {
       windSpeed: 1 + (this.world.stormActive ? 1.5 : 0) + state.stations.wind * 0.06,
+      windLevel: state.stations.wind,
+      mirrorLevel: state.stations.mirror,
       fuelLevel: state.stations.fuel,
       beamPower: this.mods.beamPower * (this.play?.lightStrength ?? 1),
       beamBoost: this.mods.beamBoost,
@@ -1439,6 +1584,13 @@ export class Game {
         this.ui.setCombo(this.play.combo, this.play.comboTimer / COMBO_TIME);
         this.ui.setSignal(this.play.signalCooldown, this.play.signalTime > 0);
         this.ui.setShield(this.play.shieldCooldown, this.play.shieldTime > 0);
+        const ultReady = (this.play.ultCharge || 0) >= 1;
+        this.ui.setUltimate(this.play.ultCharge || 0, ultReady);
+        if (ultReady && !this.ultWasReady && this.mode === "playing") {
+          this.ui.toast(`${this.play.ult?.name || "Ulti"} hazır · dokun ve kullan`, "good");
+          this.audio.chime(3);
+        }
+        this.ultWasReady = ultReady;
         if (this.mode === "playing" && !this.introPending && this.info?.level >= 4) {
           const q = this.play.repairQuote();
           this.ui.setHull(this.play.hp, this.play.maxHp, q?.cost || 0, state.coins);

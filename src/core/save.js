@@ -21,7 +21,7 @@ export function previousDayKey(key) {
 
 export function defaultState() {
   return {
-    version: 2,
+    version: 3,
     coins: 320,
     stars: 4,
     level: 1,
@@ -41,6 +41,8 @@ export function defaultState() {
     quality: "high",
     camera: "wide",
     tutorialSeen: false,
+    reduceMotion: false,
+    levelStars: {},
     lanterns: {
       unlocked: [DEFAULT_LANTERN],
       levels: { [DEFAULT_LANTERN]: 1 },
@@ -71,6 +73,7 @@ function sanitize(raw) {
   out.quality = raw.quality === "balanced" ? "balanced" : "high";
   out.camera = raw.camera === "close" ? "close" : "wide";
   out.tutorialSeen = Boolean(raw.tutorialSeen);
+  out.reduceMotion = raw.reduceMotion === true;
   out.lightMode = raw.lightMode === "focus" ? "focus" : "wide";
   out.bestCombo = num(raw.bestCombo, 0, 0, 999);
   out.codex = { ...base.codex };
@@ -109,6 +112,17 @@ function sanitize(raw) {
   if (Array.isArray(raw.powers)) {
     // güç kartları bilinçli olarak üst üste birikebilir
     out.powers = raw.powers.filter((p) => typeof p === "string").slice(0, 30);
+  }
+
+  // bölüm hedefleri: 0–3 yıldız, en iyi sonuç korunur
+  out.levelStars = {};
+  if (raw.levelStars && typeof raw.levelStars === "object") {
+    for (const [key, value] of Object.entries(raw.levelStars)) {
+      const lv = Math.floor(Number(key));
+      if (!Number.isFinite(lv) || lv < 1 || lv > 9999) continue;
+      const stars = Math.floor(num(value, 0, 0, 3));
+      if (stars > 0) out.levelStars[lv] = stars;
+    }
   }
 
   // on RPG feneri: açılanlar, seviyeleri ve kuşanılan fener

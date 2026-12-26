@@ -1,13 +1,13 @@
 import { clamp, formatNumber, formatOne, setText } from "./core/utils.js";
 import {
   STATIONS, STATION_KEYS, META, META_KEYS, POWERS, LIGHT_MODES,
-  stationCost, metaCost, computeMods, levelInfo,
+  stationCost, metaCost, computeMods, levelInfo, levelGoals,
 } from "./game/content.js";
 import { SHIP_INFO, SHIP_ORDER } from "./world/ships.js";
 import {
   LIGHTHOUSES, LANTERN_BY_ID, DEFAULT_LANTERN, LANTERN_MAX_LEVEL,
   lanternStats, lanternLevel, lanternUnlocked, equippedLantern,
-  lanternUpgradeCost,
+  lanternUpgradeCost, collectionBonus, ultimateForElement,
 } from "./game/lighthouses.js";
 
 const $ = (id) => document.getElementById(id);
@@ -42,6 +42,10 @@ export class UI {
       "lhEquip", "lhUpgrade", "levelPath", "levelsPlayBtn", "levelsScroll",
       "chapterKicker", "chapterTitle", "damageLayer", "shieldFlash",
       "settingsBtn", "settingsOverlay", "closeSettings", "setSoundBtn", "setSoundLabel", "setQualityBtn", "setQualityLabel", "setResetBtn",
+      "setMotionBtn", "setMotionLabel", "ultBtn", "ultBar", "ultLabel", "ultIcon",
+      "stormLine", "stormLineBar", "stormLineTime", "levelResult", "resultTitle",
+      "resultStars", "resultSub", "resultGoals", "resultContinue", "lhCollection", "lhUlt",
+      "chapterGoals",
     ];
     for (const id of ids) this.el[id] = $(id);
     this.stationEls = {};
@@ -115,6 +119,18 @@ export class UI {
     const equipped = equippedLantern(state);
     setText(this.el.lhCaption, `${selected.name} · Sv ${level}/${LANTERN_MAX_LEVEL}`);
     setText(this.el.lhDesc, selected.desc);
+    const collection = collectionBonus(state);
+    if (this.el.lhCollection) {
+      const active = collection.active.map((t) => t.label).join(" · ");
+      const next = collection.next
+        ? ` · ${collection.next.need} fenerde ${collection.next.label}`
+        : " · TAM KOLEKSİYON";
+      this.el.lhCollection.innerHTML = `<b>KOLEKSİYON ${Math.min(10, collection.count)}/10</b><span>${active || "Henüz bonus yok"}${next}</span>`;
+    }
+    const ult = ultimateForElement(selected.element);
+    if (this.el.lhUlt) {
+      this.el.lhUlt.innerHTML = `<b>ULTİ</b><span><svg class="icon"><use href="#i-${ult.icon}"/></svg>${ult.name} · ${ult.desc}</span>`;
+    }
 
     const tiles = [
       { icon: "bolt", label: "Hasar", value: `×${stats.damage.toFixed(2)}` },
@@ -197,6 +213,10 @@ export class UI {
     };
     setText(this.el.chapterKicker, `BÖLÜM ${sectionStart}–${sectionStart + 9}`);
     setText(this.el.chapterTitle, weatherNames[section.weather] || "BULUT ROTASI");
+    if (this.el.chapterGoals) {
+      const goals = levelGoals(current).map((g) => g.label).join(" · ");
+      setText(this.el.chapterGoals, `Hedefler: ${goals}`);
+    }
 
     let html = "";
     for (let level = sectionStart; level < sectionStart + 10; level++) {
@@ -208,6 +228,8 @@ export class UI {
       const cls = ["route-node", done ? "done" : "", isCurrent ? "current" : "", locked ? "locked" : "", info.isStorm ? "storm" : ""].join(" ");
       const badge = ship && !info.isStorm ? `<span class="route-ship">${ship.name}</span>` : "";
       const icon = info.isStorm ? "storm" : done ? "star" : isCurrent ? "lens" : "lock";
+      const earned = Math.max(0, Math.min(3, Math.floor(state.levelStars?.[level] || 0)));
+      const pips = [0, 1, 2].map((i) => `<i class="${i < earned ? "lit" : ""}">★</i>`).join("");
       html += `
         <button class="${cls}" data-level="${level}" ${locked ? "disabled" : ""} style="--i:${level - sectionStart}">
           <span class="route-spine" aria-hidden="true"><i></i></span>
@@ -217,6 +239,7 @@ export class UI {
               <b>${info.isStorm ? "KARA FIRTINA" : info.name.toLocaleUpperCase("tr-TR")}</b>
               <span>${info.isStorm ? "Şimşek fırtınası · Amiral Akıncı" : `${info.required} teslimat${ship ? ` · yeni gemi` : ""}`}</span>
               ${badge}
+              <span class="route-stars" aria-label="${earned}/3 yıldız">${pips}</span>
             </span>
             ${done ? '<span class="route-check">✓</span>' : ""}
           </span>
@@ -326,11 +349,15 @@ export class UI {
   }
 
   setStormProgress(elapsed, remaining, continuity) {
-    this.el.levelBar.style.width = (Math.min(1, elapsed) * 100).toFixed(1) + "%";
+    const pct = Math.min(1, elapsed) * 100;
+    this.el.levelBar.style.width = pct.toFixed(1) + "%";
     setText(this.el.levelCount, `${Math.ceil(remaining)} sn`);
     setText(this.el.stormPct, `%${Math.round(elapsed * 100)}`);
-    this.el.stormBar.style.width = (Math.min(1, elapsed) * 100).toFixed(1) + "%";
+    this.el.stormBar.style.width = pct.toFixed(1) + "%";
     setText(this.el.stormTime, `${Math.ceil(remaining)} sn · ışık %${Math.round(continuity * 100)}`);
+    if (this.el.stormLineBar) this.el.stormLineBar.style.width = pct.toFixed(1) + "%";
+    if (this.el.stormLineTime) setText(this.el.stormLineTime, `${Math.ceil(remaining)} sn · %${Math.round(continuity * 100)}`);
+    this.el.stormLine?.classList.toggle("urgent", remaining > 0 && remaining <= 5 && elapsed < 1);
   }
 
   setWeather(theme) {
@@ -342,13 +369,18 @@ export class UI {
   setStormMode(active) {
     this.el.stormMeter.classList.toggle("hidden", !active);
     this.el.weatherChip.classList.toggle("hidden", active);
+    this.el.stormLine?.classList.toggle("hidden", !active);
     if (active) {
       this.el.stormMeter.classList.remove("hidden");
       this.el.weatherChip.classList.add("hidden");
       setText(this.el.stormPct, "%0");
       this.el.stormBar.style.width = "0%";
       setText(this.el.stormTime, "25 sn · ışık %0");
+      if (this.el.stormLineBar) this.el.stormLineBar.style.width = "0%";
+      if (this.el.stormLineTime) setText(this.el.stormLineTime, "25 sn · %0");
+      this.el.stormLine?.classList.remove("urgent");
     } else {
+      this.el.stormLine?.classList.remove("urgent");
       this.el.weatherChip.classList.remove("hidden");
     }
   }
@@ -442,6 +474,40 @@ export class UI {
     if (this.el.shieldBtn) this.el.shieldBtn.classList.toggle("hidden", !visible);
   }
 
+  setUltimateConfig(cfg) {
+    if (!cfg || !this.el.ultBtn) return;
+    this.el.ultBtn.title = `${cfg.name} · ${cfg.desc}`;
+    const color = Number(cfg.color);
+    if (Number.isFinite(color)) this.el.ultBtn.style.setProperty("--ult", `#${color.toString(16).padStart(6, "0")}`);
+    if (this.el.ultIcon) this.el.ultIcon.setAttribute("href", `#i-${cfg.icon || "star"}`);
+    if (this.el.ultLabel) setText(this.el.ultLabel, "ULTİ");
+  }
+
+  setUltimate(charge = 0, ready = false) {
+    const btn = this.el.ultBtn;
+    if (!btn) return;
+    const ratio = clamp(charge, 0, 1);
+    const isReady = Boolean(ready) || ratio >= 1;
+    btn.classList.toggle("ready", isReady);
+    btn.classList.toggle("cooling", !isReady);
+    btn.style.setProperty("--p", String(Math.round(ratio * 100)));
+    if (this.el.ultBar) this.el.ultBar.style.width = `${Math.round(ratio * 100)}%`;
+    if (this.el.ultLabel) setText(this.el.ultLabel, isReady ? "HAZIR!" : "ULTİ");
+    btn.setAttribute("aria-label", isReady ? "Fener ultisi hazır. Kullanmak için dokun." : `Fener ultisi şarjı %${Math.round(ratio * 100)}`);
+  }
+
+  setUltimateVisible(visible) {
+    if (this.el.ultBtn) this.el.ultBtn.classList.toggle("hidden", !visible);
+  }
+
+  setReducedMotion(on) {
+    const active = Boolean(on);
+    document.documentElement?.classList.toggle("reduce-motion", active);
+    document.body?.classList.toggle("reduce-motion", active);
+    if (this.el.setMotionLabel) setText(this.el.setMotionLabel, active ? "Hareket: Azaltılmış" : "Hareket: Tam");
+    this.el.setMotionBtn?.setAttribute("aria-pressed", active ? "true" : "false");
+  }
+
   setDaily(daily) {
     const chip = this.el.dailyChip;
     if (!chip) return;
@@ -506,6 +572,7 @@ export class UI {
   showSettings(state) {
     this.setMuted(state.muted);
     this.setQualityLabel(state.quality);
+    this.setReducedMotion(state.reduceMotion);
     this.el.screenTop?.classList.add("hidden");
     this.el.bottomNav?.classList.add("hidden");
     this.el.settingsOverlay?.classList.remove("hidden");
@@ -689,6 +756,33 @@ export class UI {
 
   hideReward() {
     this.el.rewardOverlay.classList.add("hidden");
+  }
+
+  showLevelResult(result) {
+    if (!result) return;
+    this.el.bottomNav?.classList.add("hidden");
+    this.el.screenTop?.classList.add("hidden");
+    this.el.hud?.classList.add("hidden");
+    setText(this.el.resultTitle, `BÖLÜM ${result.level}`);
+    setText(this.el.resultSub, result.best > result.earned
+      ? `Bu tur ${result.earned}/3 · en iyi ${result.best}/3 korunuyor.`
+      : result.earned === 3
+        ? "Kusursuz! Üç hedefi de tamamladın."
+        : `Bu tur ${result.earned}/3 · diğer hedefleri de dene.`);
+    const stars = [0, 1, 2].map((i) => `<span class="result-star ${i < result.earned ? "lit" : ""}">★</span>`).join("");
+    this.el.resultStars.innerHTML = stars;
+    this.el.resultStars.setAttribute("aria-label", `${result.earned}/3 yıldız`);
+    this.el.resultGoals.innerHTML = (result.goals || []).map((g) => `
+      <li class="${g.met ? "met" : ""}">
+        <span class="goal-mark">${g.met ? "✓" : "·"}</span>
+        <span>${g.label}</span>
+      </li>
+    `).join("");
+    this.el.levelResult.classList.remove("hidden");
+  }
+
+  hideLevelResult() {
+    this.el.levelResult?.classList.add("hidden");
   }
 
   /* ---------------- fener canı / akıncı savunması ---------------- */

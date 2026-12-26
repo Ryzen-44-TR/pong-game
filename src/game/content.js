@@ -1,6 +1,6 @@
 import { pick, shuffle } from "../core/utils.js";
 import { SHIP_ORDER } from "../world/ships.js";
-import { equippedStats, LANTERN_BY_ID, equippedLantern } from "./lighthouses.js";
+import { equippedStats, LANTERN_BY_ID, equippedLantern, collectionBonus } from "./lighthouses.js";
 
 /* ============================================================
    Oyun içeriği: bölümler, istasyonlar, kalıcı geliştirmeler,
@@ -151,6 +151,44 @@ export function levelInfo(level) {
   };
 }
 
+/* ---------------- bölüm hedefleri ---------------- */
+export function levelGoals(level) {
+  const info = levelInfo(level);
+  if (info.isStorm) {
+    return [
+      { id: "clear", label: "Fırtınayı atlat" },
+      { id: "continuity", label: "Işık sürekliliği ≥ %65", value: 65 },
+      { id: "hull", label: "Fener canı ≥ %40", value: 40 },
+    ];
+  }
+  const combo = Math.min(7, 3 + Math.floor((info.level - 1) / 4));
+  const seconds = Math.round(14 + info.required * 5);
+  return [
+    { id: "clear", label: `${info.required} teslimatı tamamla` },
+    { id: "combo", label: `Seri ×${combo}`, value: combo },
+    info.level >= 4
+      ? { id: "hull", label: "Fener canı ≥ %80", value: 80 }
+      : { id: "time", label: `Süre ≤ ${seconds} sn`, value: seconds },
+  ];
+}
+
+export function evaluateLevelGoals(level, metrics = {}) {
+  const info = levelInfo(level);
+  const combo = Number(metrics.bestCombo) || 0;
+  const elapsed = Number(metrics.elapsed) || 0;
+  const hpRatio = Number.isFinite(metrics.hpRatio) ? metrics.hpRatio : 1;
+  const continuity = Number(metrics.continuity) || 0;
+  return levelGoals(level).map((goal) => {
+    let met = false;
+    if (goal.id === "clear") met = Boolean(metrics.clear);
+    else if (goal.id === "combo") met = combo >= (goal.value || 0);
+    else if (goal.id === "time") met = elapsed > 0 && elapsed <= (goal.value || 0);
+    else if (goal.id === "hull") met = hpRatio >= (goal.value || 0) / 100;
+    else if (goal.id === "continuity") met = continuity >= (goal.value || 0) / 100;
+    return { ...goal, met };
+  });
+}
+
 /* ---------------- güçlendirme kartları ---------------- */
 export const POWERS = {
   warm: {
@@ -220,15 +258,16 @@ export function computeMods(state) {
   const lm = LIGHT_MODES[state.lightMode] || LIGHT_MODES.wide;
   const lantern = equippedStats(state);
   const lanternCfg = LANTERN_BY_ID[lantern.id];
+  const collection = collectionBonus(state);
   const fuel = st.fuel || 0;
   const tower = st.tower || 0;
   return {
     lightMode: state.lightMode === "focus" ? "focus" : "wide",
-    charge: (1 + 0.25 * (p.warm || 0) + meta.lens * 0.04) * lm.charge * lantern.charge,
+    charge: (1 + 0.25 * (p.warm || 0) + meta.lens * 0.04) * lm.charge * lantern.charge * (1 + collection.charge),
     width: (1 + 0.22 * (p.wide || 0) + meta.lens * 0.05 + fuel * 0.02) * lm.width * lantern.width,
     reach: 1 + 0.18 * (p.reach || 0) + meta.lens * 0.03,
     beamPower: (1 + 0.2 * (p.fuel || 0) + fuel * 0.1 + meta.lens * 0.08) * lm.power,
-    gold: (1 + 0.3 * (p.parcel || 0)) * lm.gold * (state.codexComplete ? 1.12 : 1),
+    gold: (1 + 0.3 * (p.parcel || 0)) * lm.gold * (state.codexComplete ? 1.12 : 1) * (1 + collection.gold),
     passive: (0.12 + 0.18 * st.wind) * (1 + 0.5 * (p.wind || 0) + meta.vane * 0.15),
     // fener savunması: Yakıt Deposu can ve onarım verir (eski Kule Zırhı bonusu korunur)
     maxHp: 100 + fuel * 16 + tower * 8,
@@ -240,8 +279,9 @@ export function computeMods(state) {
     beamBoost: 0.06 * fuel + 0.03 * meta.lens,
     // RPG feneri: hüzme rengi, hasar, kritik ve özel vuruş türü
     lantern: { ...lantern, cfg: lanternCfg, equipped: equippedLantern(state) },
-    damage: lantern.damage,
-    crit: lantern.crit,
+    damage: lantern.damage * (1 + collection.damage),
+    crit: lantern.crit + collection.crit,
+    collection,
   };
 }
 
