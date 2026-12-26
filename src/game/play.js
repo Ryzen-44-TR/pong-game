@@ -247,7 +247,7 @@ export class PlaySession {
     if (this.info.isStorm) return 2.9;
     // beşinci bölümlerde erken bir baskın: yükseltmelerin gerçekten gerekli
     if (this.info.level % 5 === 0) return 2.4;
-    return Math.max(3.0, 8.8 - this.info.level * 0.35);
+    return Math.max(2.4, 8.8 - this.info.level * 0.4);
   }
 
   _raidInterval() {
