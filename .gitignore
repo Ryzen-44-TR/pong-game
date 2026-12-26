@@ -8,3 +8,6 @@ android/build/
 android/assets/public/
 __pycache__/
 *.pyc
+
+# Yerel test APK (dağıtım kopyası Downloads altında)
+gokyuzu-feneri-1.0.0.apk
