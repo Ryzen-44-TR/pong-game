@@ -14,9 +14,13 @@ export const SHIP_INFO = {
   starship: { name: "Yıldız Gemisi", reward: 122, radius: 2.0, ring: 4.3, ringY: 0.3, color: 0xffe6a0, unlock: 4, chargeTime: 2.8 },
   galleon: { name: "Hayalet Kalyon", reward: 170, radius: 2.2, ring: 4.6, ringY: 0.5, color: 0x9cf5d7, unlock: 5, chargeTime: 3.1, speedMul: 0.88 },
   whale: { name: "Bulut Balinası", reward: 260, radius: 2.9, ring: 5.8, ringY: 0.4, color: 0x9fd8e8, unlock: 6, chargeTime: 3.8, speedMul: 0.72, rare: true },
+  ferry: { name: "Sis Vapuru", reward: 150, radius: 2.1, ring: 4.6, ringY: 0.4, color: 0xa9d8e8, unlock: 7, chargeTime: 2.9, speedMul: 0.95 },
+  falcon: { name: "Fırtına Şahini", reward: 118, radius: 1.5, ring: 3.4, ringY: 0.3, color: 0x8fe8c8, unlock: 8, chargeTime: 1.9, speedMul: 1.24 },
+  dragon: { name: "Altın Ejder", reward: 235, radius: 2.5, ring: 5.1, ringY: 0.5, color: 0xffd56b, unlock: 9, chargeTime: 3.3, speedMul: 0.82, rare: true },
+  ice: { name: "Kutup Kalyonu", reward: 300, radius: 2.7, ring: 5.6, ringY: 0.5, color: 0xbfefff, unlock: 10, chargeTime: 3.7, speedMul: 0.7, rare: true },
 };
 
-export const SHIP_ORDER = ["balloon", "zeppelin", "glass", "starship", "galleon", "whale"];
+export const SHIP_ORDER = ["balloon", "zeppelin", "glass", "starship", "galleon", "whale", "ferry", "falcon", "dragon", "ice"];
 
 function balloonTexture() {
   const c = document.createElement("canvas");
@@ -499,6 +503,250 @@ function buildWhale(mats, bank) {
   };
 }
 
+
+/* ---------------- sis vapuru ---------------- */
+function buildFerry(mats, bank) {
+  const g = new THREE.Group();
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0x31596a, roughness: 0.64, metalness: 0.22 });
+  const cabinMat = new THREE.MeshStandardMaterial({ color: 0xd8e8e2, roughness: 0.7, metalness: 0.02 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xd2a24f, roughness: 0.3, metalness: 0.85, envMapIntensity: 1.2 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x8fdff2, emissive: 0x2b809a, emissiveIntensity: 0.9, roughness: 0.2 });
+  const smokeMat = new THREE.MeshBasicMaterial({ color: 0x9ab0b4, transparent: true, opacity: 0.3, depthWrite: false });
+
+  const hullGeo = new THREE.BoxGeometry(2.8, 0.62, 1.1, 7, 1, 3);
+  const hp = hullGeo.attributes.position;
+  for (let i = 0; i < hp.count; i++) {
+    const x = hp.getX(i);
+    const y = hp.getY(i);
+    const z = hp.getZ(i);
+    const taper = 1 - Math.pow(Math.abs(x) / 1.6, 2) * 0.34;
+    hp.setZ(i, z * taper);
+    if (x > 1.2) hp.setY(i, y + 0.18);
+    if (x < -1.2) hp.setY(i, y + 0.12);
+  }
+  hullGeo.computeVertexNormals();
+  place(hullGeo, hullMat, { pos: [0, 0, 0], parent: g });
+  place(new THREE.BoxGeometry(2.4, 0.08, 0.94), trimMat, { pos: [0, 0.34, 0], parent: g });
+  // yolcu kabini
+  place(new THREE.BoxGeometry(1.45, 0.72, 0.84), cabinMat, { pos: [-0.15, 0.74, 0], parent: g });
+  place(new THREE.BoxGeometry(1.55, 0.08, 0.94), trimMat, { pos: [-0.15, 1.13, 0], parent: g });
+  for (let i = 0; i < 5; i++) {
+    for (const side of [-1, 1]) {
+      place(new THREE.BoxGeometry(0.16, 0.22, 0.02), glassMat, {
+        pos: [-0.68 + i * 0.28, 0.78, side * 0.43],
+        cast: false,
+        parent: g,
+      });
+    }
+  }
+  // iki baca
+  for (const x of [-0.65, 0.35]) {
+    place(new THREE.CylinderGeometry(0.11, 0.14, 0.7, 10), mats.iron, { pos: [x, 1.38, 0], parent: g });
+    place(new THREE.CylinderGeometry(0.14, 0.11, 0.08, 10), trimMat, { pos: [x, 1.74, 0], parent: g });
+    const smoke = glowSprite(bank.smoke, 0xcfe4e4, 0.9, 0.3, THREE.NormalBlending);
+    smoke.position.set(x, 2.02, 0);
+    g.add(smoke);
+  }
+  // çarklar
+  const wheels = [];
+  for (const z of [-0.82, 0.82]) {
+    const wheel = new THREE.Group();
+    wheel.position.set(-0.25, 0.05, z);
+    wheel.name = `wheel${z > 0 ? 1 : 0}`;
+    g.add(wheel);
+    place(new THREE.TorusGeometry(0.46, 0.055, 6, 18), trimMat, { parent: wheel, cast: false });
+    for (let i = 0; i < 6; i++) {
+      place(new THREE.BoxGeometry(0.78, 0.035, 0.035), mats.brassDark, {
+        rot: [0, 0, (i / 6) * TAU],
+        parent: wheel,
+        cast: false,
+      });
+    }
+    wheels.push(wheel);
+  }
+  // kıç feneri
+  place(new THREE.SphereGeometry(0.09, 8, 6), mats.lampCore, { pos: [-1.35, 0.82, 0], cast: false, parent: g });
+  const lamp = glowSprite(bank.glow, 0xffc46b, 1.3, 0.55);
+  lamp.position.set(-1.35, 0.82, 0);
+  g.add(lamp);
+  // su sisi
+  const mist = glowSprite(bank.smoke, 0xa9d8e8, 3.4, 0.24, THREE.NormalBlending);
+  mist.position.set(0, -0.2, -0.3);
+  g.add(mist);
+
+  return { group: g, radius: 2.1, centerY: 0.35, ringY: 0.4, ringColor: 0xa9d8e8, propellers: [], wheels, mist };
+}
+
+/* ---------------- fırtına şahini ---------------- */
+function buildFalcon(mats, bank) {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2d6a68, roughness: 0.55, metalness: 0.35 });
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0x86d8bf, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x172a2c, roughness: 0.4, metalness: 0.5 });
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0xbfffe4, emissive: 0x4fffc4, emissiveIntensity: 1.4, roughness: 0.2 });
+
+  place(new THREE.CapsuleGeometry(0.26, 1.15, 7, 12), bodyMat, {
+    pos: [0, 0.12, 0], rot: [0, 0, Math.PI / 2], parent: g,
+  });
+  place(new THREE.ConeGeometry(0.24, 0.6, 10), bodyMat, { pos: [0.9, 0.12, 0], rot: [0, 0, -Math.PI / 2], parent: g });
+  place(new THREE.SphereGeometry(0.12, 10, 8), glowMat, { pos: [0.5, 0.28, 0], cast: false, parent: g });
+  // süpürülmüş kanatlar
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Group();
+    wing.position.set(-0.1, 0.08, s * 0.25);
+    wing.name = `falconWing${s}`;
+    g.add(wing);
+    const panel = place(new THREE.BoxGeometry(1.15, 0.045, 0.62), wingMat, {
+      pos: [-0.2, 0, s * 0.38],
+      rot: [s * 0.2, s * 0.42, 0],
+      parent: wing,
+    });
+    panel.scale.set(1, 1, 1);
+    place(new THREE.BoxGeometry(0.65, 0.06, 0.1), darkMat, {
+      pos: [-0.55, 0, s * 0.36],
+      rot: [0, s * 0.42, 0],
+      parent: wing,
+    });
+  }
+  // kuyruk
+  const tail = new THREE.Group();
+  tail.position.set(-0.92, 0.12, 0);
+  tail.name = "falconTail";
+  g.add(tail);
+  for (let i = -1; i <= 1; i++) {
+    place(new THREE.BoxGeometry(0.7, 0.04, 0.18), wingMat, {
+      pos: [-0.25, 0, i * 0.2],
+      rot: [0, i * 0.32, 0],
+      parent: tail,
+    });
+  }
+  const engine = glowSprite(bank.glow, 0x6fffd8, 1.2, 0.55);
+  engine.position.set(-1.12, 0.12, 0);
+  g.add(engine);
+  return { group: g, radius: 1.6, centerY: 0.2, ringY: 0.3, ringColor: 0x8fe8c8, propellers: [], tail };
+}
+
+/* ---------------- altın ejder ---------------- */
+function buildDragon(mats, bank) {
+  const g = new THREE.Group();
+  const scaleMat = new THREE.MeshStandardMaterial({ color: 0xd99a32, roughness: 0.35, metalness: 0.8, envMapIntensity: 1.5 });
+  const scaleDark = new THREE.MeshStandardMaterial({ color: 0x8a531c, roughness: 0.45, metalness: 0.7 });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: 0xffe0a0, roughness: 0.6, metalness: 0.25 });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xfff2bd, emissive: 0xffb02e, emissiveIntensity: 2.0, roughness: 0.2 });
+  const membraneMat = new THREE.MeshStandardMaterial({ color: 0xffc25f, roughness: 0.55, metalness: 0.2, side: THREE.DoubleSide, transparent: true, opacity: 0.86 });
+
+  const segments = [];
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5;
+    const x = 1.35 - i * 0.6;
+    const r = 0.34 - t * 0.18;
+    const seg = place(new THREE.SphereGeometry(r, 14, 10), i % 2 ? scaleDark : scaleMat, {
+      pos: [x, 0.22 + Math.sin(t * 2.2) * 0.12, 0],
+      scale: [1.55, 1, 0.92],
+      parent: g,
+    });
+    seg.name = `dragonSeg${i}`;
+    segments.push(seg);
+    if (i < 4) {
+      place(new THREE.SphereGeometry(r * 0.7, 10, 8), bellyMat, {
+        pos: [x, 0.02 + Math.sin(t * 2.2) * 0.12, 0],
+        scale: [1.3, 0.6, 0.8],
+        cast: false,
+        parent: g,
+      });
+    }
+  }
+  // boyun + baş
+  place(new THREE.CylinderGeometry(0.2, 0.28, 0.8, 10), scaleMat, {
+    pos: [1.7, 0.52, 0], rot: [0, 0, -0.42], parent: g,
+  });
+  place(new THREE.SphereGeometry(0.34, 16, 12), scaleMat, { pos: [2.02, 0.86, 0], scale: [1.3, 1.0, 0.95], parent: g });
+  place(new THREE.ConeGeometry(0.2, 0.55, 10), scaleDark, { pos: [2.48, 0.78, 0], rot: [0, 0, -Math.PI / 2], parent: g });
+  for (const s of [-1, 1]) {
+    place(new THREE.ConeGeometry(0.1, 0.45, 8), scaleDark, {
+      pos: [1.92, 1.18, s * 0.19], rot: [0, 0, s * 0.28], parent: g,
+    });
+    place(new THREE.SphereGeometry(0.055, 8, 6), eyeMat, { pos: [2.22, 0.95, s * 0.22], cast: false, parent: g });
+    // kanatlar
+    const wing = new THREE.Group();
+    wing.position.set(0.1, 0.35, s * 0.22);
+    wing.name = `dragonWing${s}`;
+    g.add(wing);
+    place(new THREE.ConeGeometry(0.85, 1.55, 4), membraneMat, {
+      pos: [-0.2, 0.28, s * 0.72],
+      rot: [s * 0.45, 0, s * 0.25],
+      scale: [0.22, 1, 1],
+      parent: wing,
+      cast: false,
+    });
+  }
+  // kuyruk
+  const tail = new THREE.Group();
+  tail.name = "dragonTail";
+  tail.position.set(-1.9, 0.34, 0);
+  g.add(tail);
+  place(new THREE.ConeGeometry(0.26, 1.1, 10), scaleMat, { pos: [-0.5, 0, 0], rot: [0, 0, Math.PI / 2], parent: tail });
+  for (const s of [-1, 1]) {
+    place(new THREE.ConeGeometry(0.18, 0.7, 8), membraneMat, { pos: [-1.05, 0, s * 0.3], rot: [0, s * 0.4, Math.PI / 2], parent: tail, cast: false });
+  }
+  const aura = glowSprite(bank.glow, 0xffc45e, 4.4, 0.32);
+  aura.position.set(0, 0.45, 0);
+  g.add(aura);
+  return { group: g, radius: 2.5, centerY: 0.35, ringY: 0.5, ringColor: 0xffd56b, propellers: [], tail, segments };
+}
+
+/* ---------------- kutup kalyonu ---------------- */
+function buildIce(mats, bank) {
+  const g = new THREE.Group();
+  const iceMat = new THREE.MeshPhysicalMaterial({ color: 0xbfeaff, roughness: 0.18, metalness: 0.1, transparent: true, opacity: 0.72, clearcoat: 1, envMapIntensity: 1.8 });
+  const deepMat = new THREE.MeshStandardMaterial({ color: 0x4d87a8, roughness: 0.5, metalness: 0.15 });
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0xe4ffff, emissive: 0x7fe8ff, emissiveIntensity: 1.8, roughness: 0.15 });
+
+  const hullGeo = new THREE.BoxGeometry(2.9, 0.65, 1.15, 7, 2, 3);
+  const hp = hullGeo.attributes.position;
+  for (let i = 0; i < hp.count; i++) {
+    const x = hp.getX(i);
+    const z = hp.getZ(i);
+    const taper = 1 - Math.pow(Math.abs(x) / 1.6, 2) * 0.45;
+    hp.setZ(i, z * taper);
+  }
+  hullGeo.computeVertexNormals();
+  place(hullGeo, deepMat, { parent: g });
+  place(new THREE.BoxGeometry(2.5, 0.12, 1.0), iceMat, { pos: [0, 0.38, 0], cast: false, parent: g });
+  // buz direkleri ve kristal yelkenler
+  for (const [x, h, w] of [[-0.8, 2.4, 1.0], [0.3, 2.9, 1.2], [1.2, 2.2, 0.8]]) {
+    place(new THREE.CylinderGeometry(0.04, 0.07, h, 6), deepMat, { pos: [x, 0.45 + h / 2, 0], parent: g });
+    place(new THREE.OctahedronGeometry(w * 0.55, 0), iceMat, {
+      pos: [x, 0.7 + h * 0.66, 0],
+      scale: [0.45, 1.0, 0.16],
+      cast: false,
+      parent: g,
+    });
+    place(new THREE.OctahedronGeometry(w * 0.34, 0), iceMat, {
+      pos: [x + 0.18, 0.45 + h * 0.46, 0.12],
+      scale: [0.35, 0.8, 0.12],
+      cast: false,
+      parent: g,
+    });
+  }
+  // pruva kristali
+  place(new THREE.ConeGeometry(0.3, 1.5, 6), iceMat, { pos: [1.85, 0.36, 0], rot: [0, 0, -Math.PI / 2], cast: false, parent: g });
+  // buz sarkıtları
+  for (let i = 0; i < 7; i++) {
+    const x = -1.2 + i * 0.4;
+    place(new THREE.ConeGeometry(0.07, 0.34 + (i % 3) * 0.12, 5), glowMat, {
+      pos: [x, -0.5, (i % 2 ? 0.35 : -0.35)],
+      rot: [Math.PI, 0, 0],
+      cast: false,
+      parent: g,
+    });
+  }
+  const aurora = glowSprite(bank.glow, 0x9fe8ff, 5.0, 0.28);
+  aurora.position.set(0, 0.7, 0);
+  g.add(aurora);
+  return { group: g, radius: 2.7, centerY: 0.35, ringY: 0.5, ringColor: 0xbfefff, propellers: [] };
+}
+
 /* ---------------- şarj halkası ---------------- */
 const ringVertex = /* glsl */ `
   varying vec2 vUv;
@@ -558,6 +806,10 @@ export class ShipFleet {
       starship: buildStarship(mats, bank),
       galleon: buildGalleon(mats, bank),
       whale: buildWhale(mats, bank),
+      ferry: buildFerry(mats, bank),
+      falcon: buildFalcon(mats, bank),
+      dragon: buildDragon(mats, bank),
+      ice: buildIce(mats, bank),
     };
     this._quat = new THREE.Quaternion();
   }
@@ -570,10 +822,17 @@ export class ShipFleet {
     group.rotation.y = dir > 0 ? 0 : Math.PI;
     this.root.add(group);
     const fins = [];
+    const wheels = [];
+    const segments = [];
+    const wings = [];
     group.traverse((obj) => {
-      if (obj.name && obj.name.startsWith("whaleFin")) fins.push(obj);
+      if (!obj.name) return;
+      if (obj.name.startsWith("whaleFin")) fins.push(obj);
+      else if (obj.name.startsWith("wheel")) wheels.push(obj);
+      else if (obj.name.startsWith("dragonSeg")) segments.push(obj);
+      else if (obj.name.startsWith("falconWing") || obj.name.startsWith("dragonWing")) wings.push(obj);
     });
-    const tail = group.getObjectByName("whaleTail");
+    const tail = group.getObjectByName("whaleTail") || group.getObjectByName("dragonTail");
 
     const ringMat = new THREE.ShaderMaterial({
       name: "ChargeRing",
@@ -631,6 +890,9 @@ export class ShipFleet {
       propellers: [],
       fins,
       tail,
+      wheels,
+      segments,
+      wings,
       chargeTime: info.chargeTime || 2.5,
       removed: false,
       litTimer: 0,
@@ -737,13 +999,30 @@ export class ShipFleet {
 
       // pervaneler ve balina yüzgeçleri
       for (const p of ship.propellers) p.rotation.z += dt * 14;
+      for (const w of ship.wheels) w.rotation.z += dt * 4.2;
+      if (ship.segments && ship.segments.length) {
+        for (let i = 0; i < ship.segments.length; i++) {
+          const seg = ship.segments[i];
+          if (seg.userData.baseY === undefined) seg.userData.baseY = seg.position.y;
+          seg.position.y = seg.userData.baseY + Math.sin(time * 1.6 + ship.phase + i * 0.6) * 0.05;
+        }
+      }
       if (ship.fins) {
         for (const f of ship.fins) {
           const s = f.name.endsWith("-1") ? -1 : 1;
           f.rotation.x = Math.sin(time * 1.25 + ship.phase + (s > 0 ? 0 : 1.1)) * 0.3;
         }
       }
-      if (ship.tail) ship.tail.rotation.x = Math.sin(time * 1.02 + ship.phase) * 0.3;
+      if (ship.wings && ship.wings.length) {
+        for (const w of ship.wings) {
+          const s = w.name.endsWith("-1") ? -1 : 1;
+          w.rotation.z = Math.sin(time * 4.2 + ship.phase + (s > 0 ? 0 : 1.3)) * 0.22;
+        }
+      }
+      if (ship.tail) {
+        const isDragon = ship.tail.name === "dragonTail";
+        ship.tail.rotation.x = Math.sin(time * (isDragon ? 2.1 : 1.02) + ship.phase) * (isDragon ? 0.45 : 0.3);
+      }
 
       // hayalet kalyonun sis içinden çıkışı
       if (ship.ghost) {

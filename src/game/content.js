@@ -31,9 +31,17 @@ export const STATIONS = {
     max: 12,
     blurb: "Işık gücü ve genişliği",
   },
+  tower: {
+    name: "Kule Zırhı",
+    icon: "shield",
+    baseCost: 420,
+    growth: 1.6,
+    max: 12,
+    blurb: "Fener canı, onarım ve sızıntı direnci",
+  },
 };
 
-export const STATION_KEYS = ["wind", "mirror", "fuel"];
+export const STATION_KEYS = ["wind", "mirror", "fuel", "tower"];
 
 export function stationCost(key, level) {
   const s = STATIONS[key];
@@ -122,8 +130,9 @@ export function levelInfo(level) {
   const weather = chapter < 3 ? "sunset" : chapter < 6 ? "twilight" : chapter < 9 ? "aurora" : "storm";
   const isStorm = n % 10 === 0;
   const required = isStorm ? 0 : Math.min(3 + Math.floor((n - 1) / 2), 8);
-  const pool = n <= 5 ? SHIP_ORDER.slice(0, n) : SHIP_ORDER.slice();
-  const featured = isStorm ? "galleon" : n <= 5 ? SHIP_ORDER[n - 1] : SHIP_ORDER[chapter % SHIP_ORDER.length];
+  // her bölümde bir tür daha açılır; 10. bölümden sonra tüm filo
+  const pool = SHIP_ORDER.slice(0, Math.min(n, SHIP_ORDER.length));
+  const featured = isStorm ? "galleon" : SHIP_ORDER[(n - 1) % SHIP_ORDER.length];
   const name = LEVEL_NAMES[chapter] + (cycle > 0 ? ROMAN[Math.min(cycle, ROMAN.length - 1)] || ` ${cycle + 1}` : "");
   return {
     level: n,
@@ -214,7 +223,11 @@ export function computeMods(state) {
     reach: 1 + 0.18 * (p.reach || 0) + meta.lens * 0.03,
     beamPower: (1 + 0.2 * (p.fuel || 0) + st.fuel * 0.1 + meta.lens * 0.08) * lm.power,
     gold: (1 + 0.3 * (p.parcel || 0)) * lm.gold,
-    passive: (0.3 + 0.55 * st.wind) * (1 + 0.6 * (p.wind || 0) + meta.vane * 0.2),
+    passive: (0.12 + 0.18 * st.wind) * (1 + 0.5 * (p.wind || 0) + meta.vane * 0.15),
+    // fener savunması: akıncılar geldikçe kule zırhı can/onarım verir
+    maxHp: 100 + (st.tower || 0) * 16,
+    repairMul: Math.max(0.6, 1 - (st.tower || 0) * 0.03),
+    hullRegen: (st.tower || 0) * 0.03,
     starBonus: (p.star || 0) + Math.ceil(meta.starPull / 2),
     mirrorRate: st.mirror > 0 || p.echo ? Math.min(1.1, 0.32 + st.mirror * 0.055 + 0.35 * (p.echo || 0)) : 0,
     stormFill: 1 + 0.3 * (p.storm || 0),
@@ -224,7 +237,7 @@ export function computeMods(state) {
 
 export function shipGold(shipType, level, reward, mods) {
   const base = reward;
-  const levelMul = 1 + (level - 1) * 0.11;
+  const levelMul = 1 + (level - 1) * 0.06;
   return Math.round(base * levelMul * mods.gold);
 }
 
@@ -235,7 +248,7 @@ export function shipStars(level, mods, isGhost) {
 
 export function stormRewards({ continuity, delivered, level }) {
   const stars = 2 + Math.round(continuity * 8) + Math.floor(delivered * 1.5) + Math.floor(level / 10);
-  const gold = Math.round((320 + delivered * 120 + continuity * 800) * (1 + level * 0.03));
+  const gold = Math.round((220 + delivered * 70 + continuity * 480) * (1 + level * 0.02));
   return { stars, gold, continuity };
 }
 

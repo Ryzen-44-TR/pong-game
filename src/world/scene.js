@@ -9,6 +9,7 @@ import { SkyDome } from "./sky.js";
 import { CloudField, CloudSea, RainField } from "./clouds.js";
 import { Island } from "./island.js";
 import { ShipFleet } from "./ships.js";
+import { AirRaid } from "./raiders.js";
 import { BeaconBeam, MirrorBeam } from "./beam.js";
 import { ParticlePool } from "./particles.js";
 
@@ -373,6 +374,9 @@ export class World {
     this.sparks = new ParticlePool(this.bank.spark, { capacity: 380, blending: THREE.AdditiveBlending });
     this.steam = new ParticlePool(this.bank.smoke, { capacity: 160, blending: THREE.NormalBlending, opacity: 0.8 });
     this.scene.add(this.sparks.points, this.steam.points);
+
+    // feneri avlamaya gelen akıncılar
+    this.raiders = new AirRaid(this.bank, this.scene, this.island.anchors.light, this.sparks, this.steam);
 
     // şimşek
     this.boltGeo = new THREE.BufferGeometry();
@@ -764,7 +768,7 @@ export class World {
       beamPower: sim.beamPower ?? 1,
     });
 
-    this.beam.update(dt, time, this.fleet.ships, sim.beamBoost ?? 0);
+    this.beam.update(dt, time, this.fleet.ships.concat(this.raiders.aimTargets()), sim.beamBoost ?? 0);
     this.mirrorBeam.update(dt, time);
 
     if (sim.mirrorTarget) {
@@ -774,6 +778,7 @@ export class World {
     }
 
     this.fleet.update(dt, time);
+    this.raiders.update(dt, time);
     this.sparks.update(dt);
     this.steam.update(dt);
 

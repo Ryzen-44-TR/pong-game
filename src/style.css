@@ -232,6 +232,82 @@ button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2p
   font-variant-numeric: tabular-nums;
 }
 
+/* fener canı — akıncı saldırıları */
+.hull-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  min-width: 0;
+  pointer-events: none;
+}
+.hull-line.hidden { display: none; }
+.hull-icon { width: 1.05em; height: 1.05em; flex: 0 0 auto; color: #ffb08a; }
+.hull-track {
+  flex: 1 1 auto;
+  min-width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.58);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.65);
+}
+.hull-track i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ff7a54, #ffd888);
+  box-shadow: 0 0 5px rgba(255, 150, 100, 0.7);
+  transition: width 180ms ease;
+}
+.hull-line.hurt .hull-track i { background: #ff4d3d; }
+.hull-line.hit .hull-track { box-shadow: 0 0 9px rgba(255, 96, 64, 0.95); }
+.hull-line.hit .hull-track i { filter: brightness(1.9); }
+.hull-line b {
+  flex: 0 0 auto;
+  min-width: 18px;
+  font-size: 0.5em;
+  color: #ffd4a2;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.repair-btn {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 1px 3px 1px 2px;
+  border: 1px solid rgba(255, 190, 120, 0.55);
+  border-radius: 4px;
+  background: rgba(78, 43, 23, 0.8);
+  color: #ffe0a8;
+  font-size: 0.48em;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  transition: filter 120ms ease;
+}
+.repair-btn .icon { width: 1.1em; height: 1.1em; }
+.repair-btn:disabled { opacity: 0.38; filter: grayscale(0.7); }
+.repair-btn:active { transform: translateY(1px); }
+
+/* tehlike vinyeti */
+.danger-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 110px 34px rgba(255, 54, 38, 0.55);
+  transition: opacity 400ms ease;
+}
+.danger-vignette.on { opacity: 1; animation: dangerPulse 1.5s ease-in-out infinite; }
+@keyframes dangerPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
 .hud-buttons { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 2; }
 .mini-buttons { display: flex; gap: 6px; }
 .icon-btn {
@@ -571,6 +647,29 @@ button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2p
 .station-icon .icon { width: 64%; height: 64%; }
 .station-icon.mirror { color: #b9e8ff; border-color: rgba(150, 210, 240, 0.34); }
 .station-icon.fuel { color: #ffc78a; }
+.station-icon.tower { color: #ffb49a; border-color: rgba(255, 160, 132, 0.34); }
+
+/* kule zırhı: üç istasyonun altında ince, tam genişlik şerit */
+.station-card[data-station="tower"] {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  text-align: left;
+  gap: 8px;
+  padding: 6px 8px;
+}
+.station-card[data-station="tower"] .station-icon {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  flex: 0 0 auto;
+}
+.station-card[data-station="tower"] .station-info { flex: 1 1 auto; text-align: left; }
+.station-card[data-station="tower"] .station-info h2 { font-size: 0.6em; }
+.station-card[data-station="tower"] .station-sub { font-size: 0.46em; }
+.station-card[data-station="tower"] .station-cost { justify-content: flex-start; font-size: 0.52em; margin-top: 1px; }
+.station-card[data-station="tower"] .upgrade-btn { width: auto; min-width: 72px; margin: 0; padding: 4px 8px; }
 .station-info { text-align: center; min-width: 0; width: 100%; }
 .station-info h2 {
   margin: 0;
@@ -1133,6 +1232,34 @@ button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2p
 }
 .pause-stats span { display: block; font-size: 0.52em; letter-spacing: 0.08em; color: #a4937a; text-transform: uppercase; }
 .pause-stats b { display: block; margin-top: 2px; font-family: var(--font-display); font-size: 0.9em; color: #ffe5a8; font-variant-numeric: tabular-nums; }
+.defeat-modal { text-align: center; }
+.defeat-mark {
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 8px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 130, 100, 0.5);
+  border-radius: 50%;
+  color: #ffb09a;
+  background: radial-gradient(circle, rgba(255, 96, 62, 0.22), rgba(10, 7, 5, 0.6));
+  box-shadow: 0 0 26px rgba(255, 90, 60, 0.25);
+}
+.defeat-mark .icon { width: 58%; height: 58%; }
+.defeat-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px 0 14px;
+  padding: 8px 6px;
+  border: 1px solid rgba(180, 136, 78, 0.28);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.22);
+}
+.defeat-stats span { display: block; font-size: 0.5em; letter-spacing: 0.08em; color: #a4937a; text-transform: uppercase; }
+.defeat-stats b { display: block; margin-top: 2px; font-family: var(--font-display); font-size: 0.86em; color: #ffcf9b; font-variant-numeric: tabular-nums; }
+.defeat-modal .btn-secondary { margin-top: 8px; width: 100%; }
+
 .pause-actions { display: flex; flex-direction: column; gap: 8px; }
 .pause-actions .btn-primary { width: 100%; }
 .btn-secondary, .btn-ghost, .btn-danger-ghost {

@@ -38,6 +38,14 @@ export class PlaySession {
     this.sparkTimer = 0;
     this.stormTickAcc = 0;
     this.spawnIndex = 0;
+    this.maxHp = 100;
+    this.hp = 100;
+    this.enemyTimer = 6;
+    this.raiderHitAcc = 0;
+    this.hullAcc = 0;
+    this.hullSmoke = 0;
+    this.raidAlerted = false;
+    this.raidersDown = 0;
     this.reset();
   }
 
@@ -67,6 +75,15 @@ export class PlaySession {
     this.request = null;
     this.requestTimer = 0;
     this.time = 0;
+    this.maxHp = 100;
+    this.hp = 100;
+    this.enemyTimer = 6;
+    this.raiderHitAcc = 0;
+    this.hullAcc = 0;
+    this.hullSmoke = 0;
+    this.raidAlerted = false;
+    this.raidersDown = 0;
+    this.world.raiders?.clear?.();
     this.world.beam.setSignal?.(false);
   }
 
@@ -77,13 +94,23 @@ export class PlaySession {
     this.required = info.required;
     this.stormDuration = info.stormDuration || 25;
     this.mods = computeMods(this.state);
+    this.maxHp = this.mods.maxHp;
+    this.hp = this.maxHp;
+    this.raidersDown = 0;
+    this.world.raiders?.clear?.();
     this.world.setStorm(false);
     this.world.beam.setPower(this.mods.beamPower, this.mods.width);
+    this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
   }
 
   refreshMods() {
+    const prevMax = this.maxHp || 100;
     this.mods = computeMods(this.state);
+    this.maxHp = this.mods.maxHp;
+    if (this.maxHp > prevMax) this.hp = Math.min(this.maxHp, this.hp + (this.maxHp - prevMax));
+    else this.hp = Math.min(this.hp, this.maxHp);
     this.world.beam.setPower(this.mods.beamPower, this.mods.width);
+    if (this.active) this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
   }
 
   activate() {
@@ -91,11 +118,13 @@ export class PlaySession {
     this.active = true;
     this.clearing = false;
     this.completed = false;
+    this._bindRaiders();
     // açılışta bir gemi hemen, ikincisi biraz sonra gelsin
     this.spawnShip(this.info.featured);
     this.featuredSpawned = true;
     this.spawnTimer = 1.1;
     this._rollRequest();
+    this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
     this.cb.onProgress?.(0, this.required);
   }
 
@@ -123,6 +152,12 @@ export class PlaySession {
     this.world.setStorm(false);
     this.world.mirrorBeam.active = false;
     this.hasMirrorTarget = false;
+    this.world.raiders?.clear?.();
+    if (this.world.raiders) {
+      this.world.raiders.onAttack = null;
+      this.world.raiders.onKilled = null;
+      this.world.raiders.onSpawn = null;
+    }
   }
 
   update(dt) {
@@ -154,6 +189,7 @@ export class PlaySession {
     }
 
     this._updateSpawning(dt);
+    this._updateDefense(dt);
     this._updateSignal(dt);
     const lit = this._updateCharging(dt);
     this._updateRequest(dt);
@@ -188,6 +224,148 @@ export class PlaySession {
         });
       }
     }
+  }
+
+  /* ------------------------------------------------------------
+     Fener savunması: akıncı dalgaları, kule canı ve onarım
+     ------------------------------------------------------------ */
+  _bindRaiders() {
+    const raid = this.world.raiders;
+    if (!raid) return;
+    raid.onAttack = (r) => this.takeLighthouseDamage(r.damage, r);
+    raid.onKilled = (r) => this._onRaiderKilled(r);
+    raid.onSpawn = () => {
+      if (this.raidAlerted) return;
+      this.raidAlerted = true;
+      this.cb.onRaidAlert?.();
+    };
+    this.enemyTimer = this._firstRaidDelay();
+  }
+
+  _firstRaidDelay() {
+    if (!this.info || this.info.level < 4) return Infinity;
+    if (this.info.isStorm) return 2.9;
+    // beşinci bölümlerde erken bir baskın: yükseltmelerin gerçekten gerekli
+    if (this.info.level % 5 === 0) return 2.4;
+    return Math.max(3.0, 8.8 - this.info.level * 0.35);
+  }
+
+  _raidInterval() {
+    const lv = this.level || 1;
+    return this.stormStarted ? 4.5 : Math.max(4.1, 10.6 - lv * 0.4);
+  }
+
+  _raidCap() {
+    // 5. bölümde 2, 10'da 3, 15'te 4 akıncı; sonrası 4'te kalır
+    let cap = Math.min(4, 1 + Math.floor((this.level || 1) / 5));
+    if (this.info?.isStorm) cap = Math.min(cap, 3);
+    return cap;
+  }
+
+  _spawnRaider() {
+    const raid = this.world.raiders;
+    if (!raid) return null;
+    const scale = 1 + Math.max(0, this.level - 4) * 0.06;
+    const type = (this.level >= 8 || this.info?.isStorm) && Math.random() < 0.42
+      ? "bombardiman" : "akinci";
+    const r = raid.spawn(type, {
+      hpScale: Math.min(2.7, scale),
+      damageScale: Math.min(2.8, scale * (this.info?.isStorm ? 1.14 : 1)),
+    });
+    r.level = this.level;
+    return r;
+  }
+
+  _updateDefense(dt) {
+    if (!this.active || this.clearing || !this.info || this.info.level < 4) return;
+    const mods = this.mods;
+    if (mods.hullRegen > 0 && this.hp < this.maxHp) {
+      this.hp = Math.min(this.maxHp, this.hp + mods.hullRegen * dt);
+      this.hullAcc += dt;
+      if (this.hullAcc > 0.5) {
+        this.hullAcc = 0;
+        this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
+      }
+    }
+    // yaralı fenerden yükselen duman
+    if (this.hp < this.maxHp * 0.55) {
+      this.hullSmoke -= dt;
+      if (this.hullSmoke <= 0) {
+        this.hullSmoke = 0.42;
+        const p = this.world.island.anchors.light;
+        this.world.steam.emit(p, {
+          count: 3,
+          color: new THREE.Color(0x241f1c),
+          speed: 0.7,
+          spread: 0.9,
+          size: [0.35, 0.8],
+          life: [0.8, 1.8],
+          gravity: 0.9,
+          drag: 0.8,
+        });
+      }
+    }
+    const raid = this.world.raiders;
+    if (!raid) return;
+    if (raid.count >= this._raidCap()) {
+      this.enemyTimer = Math.max(this.enemyTimer, 1.2);
+      return;
+    }
+    this.enemyTimer -= dt;
+    if (this.enemyTimer <= 0) {
+      this._spawnRaider();
+      this.enemyTimer = this._raidInterval() * rand(0.82, 1.18);
+    }
+  }
+
+  takeLighthouseDamage(amount, source = null) {
+    if (!this.active || this.clearing) return false;
+    const dmg = Math.max(0, Number(amount) || 0);
+    if (dmg <= 0) return false;
+    this.hp = Math.max(0, this.hp - dmg);
+    this.cb.onLighthouseHit?.(dmg, this.hp, this.maxHp, source);
+    this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
+    if (this.hp <= 0) {
+      this.active = false;
+      this.cb.onLighthouseDown?.({ level: this.level, source });
+    }
+    return true;
+  }
+
+  repairQuote() {
+    if (!this.active || this.hp >= this.maxHp) return null;
+    const maxHp = this.maxHp || 100;
+    const heal = Math.min(Math.ceil(maxHp - this.hp), 26 + Math.round((maxHp - 100) * 0.18));
+    const cost = Math.max(10, Math.round((heal * 1.7 * (this.mods?.repairMul || 1)) / 5) * 5);
+    return { heal, cost };
+  }
+
+  repairLighthouse(heal, cost) {
+    if (!this.active || this.hp >= this.maxHp) return false;
+    this.hp = Math.min(this.maxHp, this.hp + Math.max(0, heal));
+    this.cb.onHullChange?.(this.hp, this.maxHp, this.repairQuote());
+    this.cb.onRepair?.({ heal, cost, hp: this.hp, maxHp: this.maxHp });
+    return true;
+  }
+
+  damageRaider(r, amount) {
+    if (!r || !this.active) return false;
+    return this.world.raiders?.damage(r, amount) || false;
+  }
+
+  _onRaiderKilled(r) {
+    this.raidersDown += 1;
+    const reward = r?.reward || 0;
+    if (reward > 0) {
+      this.state.coins += reward;
+      this.state.totalGold = (this.state.totalGold || 0) + reward;
+      this.cb.onCoinsDirty?.();
+    }
+    this.cb.onRaiderDown?.(r, reward);
+  }
+
+  get tension() {
+    return this.world.raiders && this.world.raiders.count > 0 ? 0.62 : 0;
   }
 
   _updateUrgent(dt) {
@@ -245,14 +423,14 @@ export class PlaySession {
       this.cb.onRequest?.(null);
       return;
     }
-    const pool = (this.info.pool || []).filter((t) => t !== "whale" && t !== "galleon");
+    const pool = (this.info.pool || []).filter((t) => !SHIP_INFO[t]?.rare);
     const type = pool.length ? randomShipType(pool) : this.info.featured;
     const need = 2;
     this.request = {
       type,
       need,
       done: 0,
-      gold: Math.round(60 + this.level * 12 + need * 25),
+      gold: Math.round(40 + this.level * 6 + need * 20),
       stars: 1,
     };
     this.requestTimer = REQUEST_TIME;
@@ -340,7 +518,7 @@ export class PlaySession {
     this.world.fleet.setCharge(ship, 0);
 
     // acil kargo: süresi dolan gemi kaçar, seriyi bozar
-    if (!this.info.isStorm && this.level >= 2 && type !== "whale" && Math.random() < 0.2) {
+    if (!this.info.isStorm && this.level >= 2 && !SHIP_INFO[type]?.rare && Math.random() < 0.2) {
       ship.urgent = true;
       ship.urgentMax = URGENT_TIME;
       ship.urgentTime = URGENT_TIME;
@@ -358,6 +536,30 @@ export class PlaySession {
     const origin = beam.origin;
     const dir = beam.dir;
     const ships = this.world.fleet.ships;
+
+    // akıncılar ışığın içinde kalırsa yanar
+    this.raiderHitAcc -= dt;
+    if (this.raiderHitAcc <= 0) {
+      const raider = this.world.raiders?.hitTest(origin, dir, 30);
+      if (raider) {
+        this.raiderHitAcc = 0.1;
+        const dmg = 5.2 * this.mods.beamPower * (this.signalTime > 0 ? 1.4 : 1);
+        const killed = this.world.raiders.damage(raider, dmg);
+        this._center.copy(raider.group.position);
+        this._center.y += 0.35;
+        this.world.sparks.emit(this._center, {
+          count: killed ? 24 : 5,
+          color: killed ? new THREE.Color(0xffd08a) : new THREE.Color(0xff7a4a),
+          speed: killed ? 3.2 : 1.6,
+          spread: 0.8,
+          size: [0.1, 0.26],
+          life: [0.35, 0.9],
+          gravity: -0.9,
+          drag: 0.7,
+        });
+        this.cb.onRaiderHit?.(raider, dmg, killed);
+      }
+    }
 
     let primary = null;
     let best = Infinity;
@@ -467,7 +669,7 @@ export class PlaySession {
     this.comboTimer = COMBO_TIME;
     this.bestComboThisLevel = Math.max(this.bestComboThisLevel, combo);
     this.state.bestCombo = Math.max(this.state.bestCombo || 0, combo);
-    const comboMult = 1 + (combo - 1) * 0.12;
+    const comboMult = 1 + (combo - 1) * 0.08;
     let gold = Math.round(shipGold(ship.type, this.level, ship.reward, this.mods) * comboMult);
     let stars = shipStars(this.level, this.mods, ship.type === "galleon" || ship.type === "whale");
     const urgent = Boolean(ship.urgent);

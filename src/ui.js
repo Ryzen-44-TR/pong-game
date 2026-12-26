@@ -26,7 +26,9 @@ export class UI {
       "sheet", "sheetToggle", "toasts", "cameraToast", "flash", "upgradeCards",
       "comboChip", "comboLabel", "comboBar", "lightChip", "lightLabel",
       "codexList", "codexCount", "requestChip", "requestName", "requestDetail", "requestBar",
-      "signalBtn", "signalLabel", "signalBar",
+      "signalBtn", "signalLabel", "signalBar", "hullLine", "hullBar", "hullText",
+      "repairBtn", "repairCost", "dangerVignette", "defeatOverlay", "defeatLevel",
+      "defeatCoins", "defeatTower", "defeatRetry", "defeatTitleBtn",
     ];
     for (const id of ids) this.el[id] = $(id);
     this.stationEls = {};
@@ -263,7 +265,7 @@ export class UI {
     const mods = computeMods(state);
     for (const key of STATION_KEYS) {
       const station = STATIONS[key];
-      const level = state.stations[key];
+      const level = state.stations[key] || 0;
       const maxed = level >= station.max;
       const cost = stationCost(key, level);
       const els = this.stationEls[key];
@@ -276,6 +278,10 @@ export class UI {
         sub = mods.mirrorRate > 0
           ? `Sv ${level} · yan ışın %${Math.round(mods.mirrorRate * 100)}`
           : "Sv 0 · kapalı";
+      } else if (key === "tower") {
+        sub = level > 0
+          ? `Sv ${level} · can ${mods.maxHp} · onarım -%${Math.round((1 - mods.repairMul) * 100)}`
+          : "Sv 0 · fener canı 100";
       } else {
         sub = `Sv ${level} · güç +%${level * 10}`;
       }
@@ -345,7 +351,7 @@ export class UI {
           <span class="codex-dot" style="--ship:${color}"><svg class="icon"><use href="#i-ship"/></svg></span>
           <div class="codex-text">
             <b>${n > 0 ? info.name : "???"}</b>
-            <span>${n > 0 ? `${formatNumber(n)} teslimat · ${formatNumber(info.reward)} altın` : "Henüz keşfedilmedi"}</span>
+            <span>${n > 0 ? `${formatNumber(n)} teslimat · ${formatNumber(info.reward)} altın` : `Bölüm ${info.unlock} · ${formatNumber(info.reward)} altın`}</span>
           </div>
         </div>`;
     }
@@ -402,6 +408,57 @@ export class UI {
 
   hideReward() {
     this.el.rewardOverlay.classList.add("hidden");
+  }
+
+  /* ---------------- fener canı / akıncı savunması ---------------- */
+  setHull(hp, max, repairCost = 0, coins = 0) {
+    const line = this.el.hullLine;
+    if (!line) return;
+    line.classList.remove("hidden");
+    const ratio = clamp(max > 0 ? hp / max : 1, 0, 1);
+    if (this.el.hullBar) this.el.hullBar.style.width = `${(ratio * 100).toFixed(1)}%`;
+    if (this.el.hullText) setText(this.el.hullText, `${Math.max(0, Math.ceil(hp))}`);
+    line.title = `Fener canı ${Math.max(0, Math.ceil(hp))}/${Math.round(max)}`;
+    line.classList.toggle("hurt", ratio < 0.35);
+    this.setDanger(ratio < 0.35);
+    const canRepair = hp < max && repairCost > 0;
+    if (this.el.repairBtn) {
+      this.el.repairBtn.style.display = canRepair ? "" : "none";
+      this.el.repairBtn.disabled = !canRepair || coins < repairCost;
+    }
+    if (this.el.repairCost) setText(this.el.repairCost, formatNumber(repairCost));
+  }
+
+  flashHull() {
+    const line = this.el.hullLine;
+    if (!line) return;
+    line.classList.remove("hit");
+    void line.offsetWidth;
+    line.classList.add("hit");
+    setTimeout(() => line.classList.remove("hit"), 320);
+  }
+
+  hideHull() {
+    this.el.hullLine?.classList.add("hidden");
+    this.setDanger(false);
+  }
+
+  setDanger(on) {
+    this.el.dangerVignette?.classList.toggle("on", Boolean(on));
+  }
+
+  /* ---------------- fener söndü ---------------- */
+  showDefeat({ level = 1, coins = 0, tower = 0 } = {}) {
+    setText(this.el.defeatLevel, level);
+    setText(this.el.defeatCoins, formatNumber(coins));
+    setText(this.el.defeatTower, tower > 0 ? `Sv ${tower}` : "Yok");
+    this.el.defeatOverlay.classList.remove("hidden");
+    this.setDanger(true);
+  }
+
+  hideDefeat() {
+    this.el.defeatOverlay.classList.add("hidden");
+    this.setDanger(false);
   }
 
   /* ---------------- duraklat ---------------- */

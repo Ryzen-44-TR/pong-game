@@ -90,6 +90,11 @@
         <path d="M10 16.5h7M10 21h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
       </symbol>
 
+      <symbol id="i-shield" viewBox="0 0 32 32">
+        <path d="M16 3.5 26.5 7v7.4c0 6.8-4.4 11.5-10.5 14.1C9.9 25.9 5.5 21.2 5.5 14.4V7L16 3.5Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="m11.4 15.8 3.2 3.2 6.2-6.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+      </symbol>
+
       <symbol id="i-lens" viewBox="0 0 32 32">
         <circle cx="16" cy="16" r="11.5" fill="none" stroke="currentColor" stroke-width="2"/>
         <circle cx="16" cy="16" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".7"/>
@@ -172,6 +177,7 @@
     <div class="scene-grade" aria-hidden="true"></div>
     <div id="flash" aria-hidden="true"></div>
     <div id="vignette" aria-hidden="true"></div>
+    <div id="dangerVignette" class="danger-vignette" aria-hidden="true"></div>
 
     <!-- ============ oyun içi arayüz ============ -->
     <header id="hud" class="hidden">
@@ -196,6 +202,12 @@
             <div class="level-progress">
               <div class="progress-track"><i id="levelBar"></i></div>
               <span id="levelCount">0/3</span>
+            </div>
+            <div class="hull-line hidden" id="hullLine">
+              <svg class="icon hull-icon"><use href="#i-shield"/></svg>
+              <span class="hull-track"><i id="hullBar"></i></span>
+              <b id="hullText">100</b>
+              <button id="repairBtn" class="repair-btn" type="button" title="Feneri onar"><svg class="icon"><use href="#i-coin"/></svg><span id="repairCost">45</span></button>
             </div>
           </div>
           <div class="plaque-ornament right"></div>
@@ -245,7 +257,7 @@
         <span class="request-icon"><svg class="icon"><use href="#i-ship"/></svg></span>
         <div class="request-copy">
           <b>LİMAN TALEBİ · <span id="requestName">Posta Balonu</span></b>
-          <span id="requestDetail">0/2 teslimat · +122 altın +1 yıldız</span>
+          <span id="requestDetail">0/2 teslimat · +86 altın +1 yıldız</span>
         </div>
         <span class="request-progress"><i id="requestBar"></i></span>
       </div>
@@ -311,6 +323,16 @@
             </div>
             <button class="upgrade-btn" id="fuelBtn">YÜKSELT</button>
           </article>
+
+          <article class="station-card" data-station="tower">
+            <div class="station-icon tower"><svg class="icon"><use href="#i-shield"/></svg></div>
+            <div class="station-info">
+              <h2>Kule Zırhı</h2>
+              <p class="station-sub" id="towerSub">Sv 0 · fener canı 100</p>
+              <p class="station-cost"><svg class="icon"><use href="#i-coin"/></svg><span id="towerCost">420</span></p>
+            </div>
+            <button class="upgrade-btn" id="towerBtn">YÜKSELT</button>
+          </article>
         </div>
       </div>
     </section>
@@ -363,11 +385,12 @@
         <ul class="howto-list">
           <li><span class="howto-icon"><svg class="icon"><use href="#i-hand"/></svg></span><div><b>Parmağını sürükle</b><p>Altın ışık hüzmesini döndür. Kamera değil, yalnızca fenerin ışığı hareket eder.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-ship"/></svg></span><div><b>Halkayı doldur</b><p>Işığı bir gemide tut; şarj halkası dolunca gemi altın ve yıldız bırakıp iskeleye döner.</p></div></li>
-          <li><span class="howto-icon"><svg class="icon"><use href="#i-wind"/></svg></span><div><b>İstasyonları yükselt</b><p>Rüzgar Gülü gelir üretir, Kristal Ayna yan ışın açar, Yakıt Deposu ışığı güçlendirir.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-wind"/></svg></span><div><b>İstasyonları yükselt</b><p>Rüzgar Gülü gelir üretir, Kristal Ayna yan ışın açar, Yakıt Deposu ışığı güçlendirir, Kule Zırhı feneri dayanıklı kılar.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-bolt"/></svg></span><div><b>Seriyi koru</b><p>Art arda teslimat altınını çoğaltır. Kaçan gemi ya da süresi dolan acil kargo seriyi bozar.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-bolt"/></svg></span><div><b>Fener sinyali</b><p>Sol alttaki düğme 4 saniye boyunca şarjı hızlandırır. 18 saniyede bir kullanılabilir.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-ship"/></svg></span><div><b>Liman talebini tamamla</b><p>Üstteki talepte istenen gemiyi teslim et; ekstra altın ve yıldız taşı kazan.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-lens"/></svg></span><div><b>Işık modunu seç</b><p>Geniş mod kolay nişan alır; Odak modu dar hüzmede daha hızlı şarj eder ve daha fazla altın verir.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-shield"/></svg></span><div><b>Feneri savun</b><p>4. bölümden itibaren akıncılar fenere dalar. Işığı üzerlerinde tutup düşür; kule canı azalırsa altınla onar.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-storm"/></svg></span><div><b>Fırtınaya hazır ol</b><p>Her 10. bölümde 25 saniyelik şimşek fırtınası başlar. Işığı kesintisiz tut, yıldız taşlarını topla.</p></div></li>
         </ul>
         <button id="howtoStart" class="btn-primary">ANLADIM</button>
@@ -387,7 +410,7 @@
         <div class="codex">
           <div class="codex-head">
             <h3>GEMİ GÜNLÜĞÜ</h3>
-            <span id="codexCount">0/6</span>
+            <span id="codexCount">0/10</span>
           </div>
           <div class="codex-list" id="codexList"></div>
           <p class="codex-note">Her gemi türünü ilk kez teslim ettiğinde +2 yıldız taşı kazanırsın.</p>
@@ -421,6 +444,23 @@
           <div class="reward-item"><svg class="icon"><use href="#i-lens"/></svg><b id="rewardLight">%0</b><span>Işık Süresi</span></div>
         </div>
         <button id="rewardContinue" class="btn-primary">DEVAM</button>
+      </div>
+    </div>
+
+    <!-- ============ fener söndü ============ -->
+    <div id="defeatOverlay" class="overlay modal-screen hidden">
+      <div class="modal defeat-modal">
+        <div class="defeat-mark"><svg class="icon"><use href="#i-shield"/></svg></div>
+        <span class="title-kicker">AKINCI BASKINI</span>
+        <h2 class="modal-title">FENER SÖNDÜ</h2>
+        <p class="modal-sub">Akıncılar ışığı susturdu. Bölüm baştan başlıyor; altının, yıldızların ve gemi günlüğün seninle kalıyor.</p>
+        <div class="defeat-stats">
+          <div><span>Bölüm</span><b id="defeatLevel">4</b></div>
+          <div><span>Altın</span><b id="defeatCoins">0</b></div>
+          <div><span>Kule</span><b id="defeatTower">0</b></div>
+        </div>
+        <button id="defeatRetry" class="btn-primary">YENİDEN DENE</button>
+        <button id="defeatTitleBtn" class="btn-secondary">ANA EKRAN</button>
       </div>
     </div>
 

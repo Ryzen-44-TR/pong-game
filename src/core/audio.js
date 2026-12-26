@@ -383,4 +383,31 @@ export class AudioEngine {
     if (!this.ready) return;
     this._tone(220, { type: "sine", dur: 0.18, peak: 0.035, slideTo: 160 });
   }
+
+  raiderAlert() {
+    if (!this.ready) return;
+    this._tone(146, { type: "sawtooth", dur: 0.5, peak: 0.045, slideTo: 98 });
+    this._tone(219, { type: "square", dur: 0.22, peak: 0.025, delay: 0.18, slideTo: 196 });
+    this._noiseBurst({ dur: 0.35, peak: 0.035, type: "bandpass", freq: 900, q: 1.4 });
+  }
+
+  hullHit() {
+    if (!this.ready) return;
+    this._tone(78, { type: "sine", dur: 0.4, peak: 0.1, slideTo: 54 });
+    this._noiseBurst({ dur: 0.28, peak: 0.06, type: "lowpass", freq: 380 });
+  }
+
+  raiderDown() {
+    if (!this.ready) return;
+    this._tone(392, { type: "triangle", dur: 0.3, peak: 0.055, slideTo: 196 });
+    this._tone(587.33, { type: "sine", dur: 0.22, peak: 0.03, delay: 0.06 });
+    this._noiseBurst({ dur: 0.4, peak: 0.045, type: "lowpass", freq: 700 });
+  }
+
+  hullDown() {
+    if (!this.ready) return;
+    this._tone(110, { type: "sine", dur: 2.4, peak: 0.12, slideTo: 36 });
+    this._tone(164.81, { type: "triangle", dur: 1.6, peak: 0.05, slideTo: 58 });
+    this._noiseBurst({ dur: 2.0, peak: 0.08, type: "lowpass", freq: 300 });
+  }
 }

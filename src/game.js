@@ -132,6 +132,13 @@ export class Game {
           onRequest: (request) => this.ui.setRequest(request),
           onRequestProgress: (request) => this.ui.setRequest(request),
           onRequestComplete: (request) => this.onRequestComplete(request),
+          onHullChange: (hp, maxHp, quote) => this.onHullChange(hp, maxHp, quote),
+          onLighthouseHit: (dmg, hp, maxHp, source) => this.onLighthouseHit(dmg, hp, maxHp, source),
+          onLighthouseDown: (payload) => this.onLighthouseDown(payload),
+          onRaidAlert: () => this.onRaidAlert(),
+          onRaiderHit: () => {},
+          onRaiderDown: (raider, reward) => this.onRaiderDown(raider, reward),
+          onRepair: (info) => this.onRepair(info),
         },
       });
 
@@ -184,6 +191,7 @@ export class Game {
     this.ui.setLightMode(this.state.lightMode);
     this.ui.setSignalVisible(false);
     this.ui.setRequest(null);
+    this.ui.hideHull();
     this.audio.setMusicMode("title");
     this.audio.setMuted(this.state.muted);
 
@@ -298,7 +306,7 @@ export class Game {
     this.ui.setSignal(0, false);
     this.ui.setSignalVisible(true);
 
-    const newShip = this.info.level <= SHIP_ORDER.length ? SHIP_INFO[this.info.featured].name : null;
+    const newShip = this.info.level <= SHIP_ORDER.length ? SHIP_INFO[SHIP_ORDER[this.info.level - 1]]?.name : null;
     this.ui.banner(this.info, THEME_META[this.info.weather].name, newShip);
 
     this.audio.setWeather(this.info.weather);
@@ -426,10 +434,89 @@ export class Game {
     if (!this.play.activateSignal()) this.audio.click();
   }
 
+  /* ---------------- fener savunması ---------------- */
+  onHullChange(hp, maxHp, quote) {
+    if (this.mode !== "playing" || this.introPending || !this.info || this.info.level < 4) {
+      this.ui.hideHull();
+      return;
+    }
+    this.ui.setHull(hp, maxHp, quote?.cost || 0, this.state.coins);
+  }
+
+  onLighthouseHit(dmg, hp, maxHp, source) {
+    this.ui.flashHull();
+    this.world.addShake(0.1);
+    this.ui.setFlash(0.12);
+    this.audio.hullHit?.();
+  }
+
+  onLighthouseDown() {
+    if (this.mode !== "playing") return;
+    this.mode = "defeat";
+    this.play.deactivate();
+    this.ui.setRequest(null);
+    this.ui.setSignalVisible(false);
+    this.ui.setStormMode(false);
+    this.ui.hideHull();
+    this.ui.showDefeat({
+      level: this.info.level,
+      coins: this.state.coins,
+      tower: this.state.stations.tower,
+    });
+    this.audio.setMusicMode("paused");
+    this.audio.hullDown?.();
+    this.world.raiders.clear();
+    this.world.setStorm(false);
+    saveState(this.state, true);
+  }
+
+  onRaidAlert() {
+    if (this.mode !== "playing") return;
+    this.ui.toast("Akıncılar geliyor · feneri koru!", "bad");
+    this.audio.raiderAlert?.();
+    this.audio.setMusicEnergy(0.7);
+  }
+
+  onRaiderDown(raider, reward) {
+    if (this.mode !== "playing") return;
+    this.ui.toast(`Akıncı düşürüldü · +${formatNumber(reward)} altın`, "good");
+    this.audio.raiderDown?.();
+    this.ui.setCoins(this.state.coins);
+  }
+
+  onRepair(info) {
+    if (!info) return;
+    this.ui.setCoins(this.state.coins);
+    this.ui.toast(`Fener onarıldı · +${Math.round(info.heal)} can`, "good");
+    this.audio.upgrade();
+    saveState(this.state, true);
+  }
+
+  repairLighthouse() {
+    if (this.mode !== "playing" || !this.play || this.introPending) return;
+    const quote = this.play.repairQuote();
+    if (!quote) return;
+    if (this.state.coins < quote.cost) {
+      this.ui.toast("Onarım için yeterli altın yok", "warn");
+      this.audio.miss();
+      return;
+    }
+    this.state.coins -= quote.cost;
+    this.play.repairLighthouse(quote.heal, quote.cost);
+    this.ui.updateUpgrades(this.state);
+  }
+
+  retryAfterDefeat() {
+    if (this.mode !== "defeat") return;
+    this.ui.hideDefeat();
+    this.ui.hideHull();
+    this.startLevel(this.info.level);
+  }
+
   onLevelClear(info, stats) {
     if (this.mode !== "playing") return;
     const bestCombo = stats?.bestCombo || 0;
-    const bonus = 35 + info.level * 15 + bestCombo * 5;
+    const bonus = 25 + info.level * 8 + bestCombo * 4;
     this.state.coins += bonus;
     this.state.bestLevel = Math.max(this.state.bestLevel, info.level);
     saveState(this.state, true);
@@ -442,6 +529,7 @@ export class Game {
     this.ui.setSignalVisible(false);
     this.ui.setProgress(info.required, info.required);
     this.ui.hideHint();
+    this.ui.hideHull();
 
     if (info.level % 5 === 0) {
       this.mode = "transition";
@@ -467,6 +555,7 @@ export class Game {
     this.audio.setMusicMode("reward");
     this.ui.setRequest(null);
     this.ui.setSignalVisible(false);
+    this.ui.hideHull();
     this.ui.showReward({
       gold: rewards.gold,
       stars: rewards.stars,
@@ -592,7 +681,7 @@ export class Game {
   buyStation(key) {
     const station = STATIONS[key];
     if (!station) return;
-    const level = this.state.stations[key];
+    const level = this.state.stations[key] || 0;
     if (level >= station.max) {
       this.ui.toast(`${station.name} zaten en üst seviyede`, "");
       return;
@@ -736,6 +825,13 @@ export class Game {
     ui.el.camBtn.addEventListener("click", () => this.toggleCamera());
     ui.el.lightChip.addEventListener("click", () => this.toggleLightMode());
     ui.el.signalBtn.addEventListener("click", () => this.activateSignal());
+    ui.el.repairBtn?.addEventListener("click", () => this.repairLighthouse());
+    ui.el.defeatRetry?.addEventListener("click", () => this.retryAfterDefeat());
+    ui.el.defeatTitleBtn?.addEventListener("click", () => {
+      this.ui.hideDefeat();
+      this.ui.hideHull();
+      this.showTitle();
+    });
     ui.el.soundBtn.addEventListener("click", () => this.toggleSound());
     ui.el.menuBtn.addEventListener("click", () => this.openPause());
     ui.el.resumeBtn.addEventListener("click", () => this.resume());
@@ -906,8 +1002,14 @@ export class Game {
       if (this.play) {
         this.ui.setCombo(this.play.combo, this.play.comboTimer / COMBO_TIME);
         this.ui.setSignal(this.play.signalCooldown, this.play.signalTime > 0);
+        if (this.mode === "playing" && !this.introPending && this.info?.level >= 4) {
+          const q = this.play.repairQuote();
+          this.ui.setHull(this.play.hp, this.play.maxHp, q?.cost || 0, state.coins);
+        }
       }
-      this.audio.setMusicEnergy(this.mode === "playing" && this.play ? this.play.combo / 9 : 0);
+      this.audio.setMusicEnergy(this.mode === "playing" && this.play
+        ? Math.max(this.play.combo / 9, this.play.tension)
+        : 0);
       if (this.mode === "playing" && !this.introPending && !this.info.isStorm) {
         this.ui.setProgress(this.play.delivered, this.play.required);
       }

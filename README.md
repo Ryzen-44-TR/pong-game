@@ -42,12 +42,19 @@ dikey 9:16 sahne olarak açılır.
   ekstra altın ve **+1 yıldız** kazan. Talep tamamlanmazsa ceza yoktur, süre
   dolunca yenisi gelir.
 - **Yükselt:** Altınla Rüzgar Gülü (pasif gelir), Kristal Ayna (ikinci gemiye
-  yan ışın) ve Yakıt Deposu (ışık gücü) istasyonlarını geliştir. Kartın herhangi
-  bir yerine dokunmak yeterli.
+  yan ışın), Yakıt Deposu (ışık gücü) ve Kule Zırhı (fener canı + onarım)
+  istasyonlarını geliştir. Kartın herhangi bir yerine dokunmak yeterli. Altın
+  kazanımı bölüm ilerledikçe yavaşlar; her yükseltme uzun vadeli bir yatırımdır.
+- **Akıncılar:** 4. bölümden itibaren karanlık hava araçları fenere dalış
+  yapar. Fenerin canı azalır; ışığı akıncının üzerinde tutarak onu düşür
+  (altın ödülü) veya Kule Zırhı ile onar. Can biterse bölüm baştan başlar;
+  altın, yıldız ve gemi günlüğü korunur.
 - **Yıldız Atölyesi:** Yıldız taşlarıyla kalıcı geliştirmeler al: Fener Merceği,
   Ada Rüzgarlığı, Yıldız Çekimi. **Gemi Günlüğü** de burada: her gemi türünün
   kaç kez teslim edildiğini gösterir; ilk keşif **+2 yıldız** kazandırır.
-- **Bölümler:** Altıncı bölümde **Bulut Balinası** gelir; her üç bölümde
+- **Bölümler:** 10 gemi türü sırayla açılır: Posta Balonu, Bakır Zeplin,
+  Cam Kurye, Yıldız Gemisi, Hayalet Kalyon, Bulut Balinası, Sis Vapuru,
+  Fırtına Şahini, Altın Ejder ve Kutup Kalyonu. Her üç bölümde
   yeni bir hava durumu açılır. Her 5. bölümde bir güç kartı seçersin. Her 10.
   bölümde 25 saniyelik **Kara Fırtına** başlar; ışığı kesintisiz tutarak yıldız taşları ve büyük altın ödülü
   kazanırsın.
@@ -70,7 +77,7 @@ sıfırlayabilirsin.
 | `src/game/play.js` | Gemi üretimi, huzme isabeti, şarj/teslimat, fırtına |
 | `src/game/content.js` | İstasyonlar, ışık modları, kalıcı geliştirmeler, güç kartları, ekonomi |
 | `src/world/scene.js` | Sahne, ışıklar, tema geçişleri, kamera, fırtına |
-| `src/world/*.js` | Ada, gemi filosu, fener huzmesi, gökyüzü, bulut denizi, parçacıklar |
+| `src/world/*.js` | Ada, gemi filosu, akıncılar, fener huzmesi, gökyüzü, bulut denizi, parçacıklar |
 | `src/core/*.js` | Yardımcılar, prosedürel dokular, WebAudio, müzik, kayıt |
 | `src/ui.js` | HUD, seri/ışık göstergeleri, gemi günlüğü, paneller, bildirimler |
 

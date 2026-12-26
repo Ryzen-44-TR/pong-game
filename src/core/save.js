@@ -10,12 +10,12 @@ export function defaultState() {
     delivered: 0,
     totalGold: 0,
     stormCleared: 0,
-    stations: { wind: 0, mirror: 0, fuel: 0 },
+    stations: { wind: 0, mirror: 0, fuel: 0, tower: 0 },
     meta: { lens: 0, vane: 0, starPull: 0 },
     powers: [],
     lightMode: "wide",
     bestCombo: 0,
-    codex: { balloon: 0, zeppelin: 0, glass: 0, starship: 0, galleon: 0, whale: 0 },
+    codex: { balloon: 0, zeppelin: 0, glass: 0, starship: 0, galleon: 0, whale: 0, ferry: 0, falcon: 0, dragon: 0, ice: 0 },
     muted: false,
     quality: "high",
     camera: "wide",
@@ -56,6 +56,7 @@ function sanitize(raw) {
     out.stations.wind = num(raw.stations.wind, 0, 0, 12);
     out.stations.mirror = num(raw.stations.mirror, 0, 0, 12);
     out.stations.fuel = num(raw.stations.fuel, 0, 0, 12);
+    out.stations.tower = num(raw.stations.tower, 0, 0, 12);
   }
   if (raw.meta && typeof raw.meta === "object") {
     out.meta.lens = num(raw.meta.lens, 0, 0, 10);
