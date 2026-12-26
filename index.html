@@ -241,6 +241,15 @@
         </div>
       </div>
 
+      <div id="requestChip" class="request-chip hidden">
+        <span class="request-icon"><svg class="icon"><use href="#i-ship"/></svg></span>
+        <div class="request-copy">
+          <b>LİMAN TALEBİ · <span id="requestName">Posta Balonu</span></b>
+          <span id="requestDetail">0/2 teslimat · +122 altın +1 yıldız</span>
+        </div>
+        <span class="request-progress"><i id="requestBar"></i></span>
+      </div>
+
       <div id="floaters" aria-hidden="true"></div>
       <div id="hint" class="hint hidden">
         <div class="hint-hand"><svg class="icon"><use href="#i-hand"/></svg></div>
@@ -256,6 +265,12 @@
         <div class="banner-sub" id="bannerSub">Sıcak gün batımı · Posta Balonu</div>
       </div>
     </header>
+
+    <button id="signalBtn" class="signal-btn hidden" aria-label="Fener sinyali gönder">
+      <span class="signal-ring" aria-hidden="true"><i id="signalBar"></i></span>
+      <svg class="icon"><use href="#i-bolt"/></svg>
+      <b id="signalLabel">SİNYAL</b>
+    </button>
 
     <!-- ============ alt geliştirme paneli ============ -->
     <section id="sheet" class="sheet" aria-label="Feneri geliştir">
@@ -350,6 +365,8 @@
           <li><span class="howto-icon"><svg class="icon"><use href="#i-ship"/></svg></span><div><b>Halkayı doldur</b><p>Işığı bir gemide tut; şarj halkası dolunca gemi altın ve yıldız bırakıp iskeleye döner.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-wind"/></svg></span><div><b>İstasyonları yükselt</b><p>Rüzgar Gülü gelir üretir, Kristal Ayna yan ışın açar, Yakıt Deposu ışığı güçlendirir.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-bolt"/></svg></span><div><b>Seriyi koru</b><p>Art arda teslimat altınını çoğaltır. Kaçan gemi ya da süresi dolan acil kargo seriyi bozar.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-bolt"/></svg></span><div><b>Fener sinyali</b><p>Sol alttaki düğme 4 saniye boyunca şarjı hızlandırır. 18 saniyede bir kullanılabilir.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-ship"/></svg></span><div><b>Liman talebini tamamla</b><p>Üstteki talepte istenen gemiyi teslim et; ekstra altın ve yıldız taşı kazan.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-lens"/></svg></span><div><b>Işık modunu seç</b><p>Geniş mod kolay nişan alır; Odak modu dar hüzmede daha hızlı şarj eder ve daha fazla altın verir.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-storm"/></svg></span><div><b>Fırtınaya hazır ol</b><p>Her 10. bölümde 25 saniyelik şimşek fırtınası başlar. Işığı kesintisiz tut, yıldız taşlarını topla.</p></div></li>
         </ul>

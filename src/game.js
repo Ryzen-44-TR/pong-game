@@ -127,6 +127,11 @@ export class Game {
             this.ui.toast(broken >= 2 ? "Acil kargo kaçtı · seri bozuldu" : "Acil kargo kaçtı", "bad");
             this.audio.miss();
           },
+          onSignal: () => this.onSignal(),
+          onSignalEnd: () => this.ui.setSignal(this.play?.signalCooldown || 0, false),
+          onRequest: (request) => this.ui.setRequest(request),
+          onRequestProgress: (request) => this.ui.setRequest(request),
+          onRequestComplete: (request) => this.onRequestComplete(request),
         },
       });
 
@@ -177,6 +182,9 @@ export class Game {
     this.ui.updateUpgrades(this.state);
     this.ui.setCameraMode(this.state.camera);
     this.ui.setLightMode(this.state.lightMode);
+    this.ui.setSignalVisible(false);
+    this.ui.setRequest(null);
+    this.audio.setMusicMode("title");
     this.audio.setMuted(this.state.muted);
 
     this.world.setCameraMode(this.state.camera);
@@ -231,6 +239,7 @@ export class Game {
     if (!this.state.tutorialSeen) {
       this.pendingStart = true;
       this.mode = "howto";
+      this.audio.setMusicMode("title");
       this.ui.showHowto();
       return;
     }
@@ -285,11 +294,16 @@ export class Game {
     this.ui.setCameraMode(this.state.camera);
     this.ui.setLightMode(this.state.lightMode);
     this.ui.setFlash(0);
+    this.ui.setRequest(null);
+    this.ui.setSignal(0, false);
+    this.ui.setSignalVisible(true);
 
     const newShip = this.info.level <= SHIP_ORDER.length ? SHIP_INFO[this.info.featured].name : null;
     this.ui.banner(this.info, THEME_META[this.info.weather].name, newShip);
 
     this.audio.setWeather(this.info.weather);
+    this.audio.setMusicMode(this.info.isStorm ? "storm" : "playing");
+    this.audio.setMusicEnergy(0);
     this.dragging = false;
     this.world.setDragging(false);
     this.world.addShake(0.0);
@@ -312,6 +326,7 @@ export class Game {
     this.ui.setStormMode(true);
     this.ui.toast("Kara Fırtına başladı · 25 saniye", "bad");
     this.audio.stormStart();
+    this.audio.setMusicMode("storm");
     this.world.addShake(0.06);
     this.ui.setHint(false);
   }
@@ -375,6 +390,42 @@ export class Game {
     });
   }
 
+  onSignal() {
+    this.audio.signal();
+    this.ui.toast("Fener sinyali · şarj hızlandı", "good");
+    this.ui.setSignal(this.play?.signalCooldown || 0, true);
+    this.world.addShake(0.08);
+    const p = this.world.beam.origin.clone();
+    this.world.sparks.emit(p, {
+      count: 42,
+      color: new THREE.Color(0xffd27a),
+      speed: 3.3,
+      spread: 1.5,
+      size: [0.12, 0.38],
+      life: [0.6, 1.6],
+      gravity: -0.2,
+      drag: 0.7,
+    });
+  }
+
+  onRequestComplete(request) {
+    if (!request) return;
+    this.ui.toast(
+      `Liman talebi tamamlandı · +${formatNumber(request.gold)} altın +${request.stars} yıldız`,
+      "good"
+    );
+    this.audio.chime(4);
+    this.ui.setCoins(this.state.coins);
+    this.ui.setStars(this.state.stars);
+    saveState(this.state, true);
+    setTimeout(() => this.ui.setRequest(null), 700);
+  }
+
+  activateSignal() {
+    if (!this.world || !this.play || this.mode !== "playing") return;
+    if (!this.play.activateSignal()) this.audio.click();
+  }
+
   onLevelClear(info, stats) {
     if (this.mode !== "playing") return;
     const bestCombo = stats?.bestCombo || 0;
@@ -385,7 +436,10 @@ export class Game {
     this.ui.setCoins(this.state.coins);
     this.ui.toast(`Bölüm ödülü: +${formatNumber(bonus)} altın${bestCombo > 1 ? ` · seri ×${bestCombo}` : ""}`, "good");
     this.audio.levelUp();
+    this.audio.setMusicMode("reward");
     this.play.deactivate();
+    this.ui.setRequest(null);
+    this.ui.setSignalVisible(false);
     this.ui.setProgress(info.required, info.required);
     this.ui.hideHint();
 
@@ -410,6 +464,9 @@ export class Game {
     this.ui.setProgress(this.info.required, this.info.required);
     this.ui.hideHint();
     this.audio.stormEnd();
+    this.audio.setMusicMode("reward");
+    this.ui.setRequest(null);
+    this.ui.setSignalVisible(false);
     this.ui.showReward({
       gold: rewards.gold,
       stars: rewards.stars,
@@ -437,6 +494,9 @@ export class Game {
     this.pendingCardsAt = 0;
     this.mode = "cards";
     this.play.deactivate();
+    this.audio.setMusicMode("paused");
+    this.ui.setSignalVisible(false);
+    this.ui.setRequest(null);
     this.ui.hideHint();
     const ids = rollPowers(3);
     this.ui.showPowerCards(ids, this.info.level, (id) => this.choosePower(id));
@@ -482,7 +542,9 @@ export class Game {
     this.ui.hideHint();
     this.world.clearFlash();
     this.ui.setFlash(0);
+    this.ui.setSignalVisible(false);
     this.ui.showPause(this.state, this.info.level);
+    this.audio.setMusicMode("paused");
     this.audio.click();
   }
 
@@ -490,6 +552,8 @@ export class Game {
     if (this.mode !== "paused") return;
     this.mode = "playing";
     this.ui.hidePause();
+    this.ui.setSignalVisible(true);
+    this.audio.setMusicMode(this.info?.isStorm ? "storm" : "playing");
     this.audio.click();
   }
 
@@ -497,6 +561,8 @@ export class Game {
     this.workshopReturn = from;
     if (from === "paused") this.ui.hidePause();
     this.mode = "workshop";
+    this.ui.setSignalVisible(false);
+    this.audio.setMusicMode(from === "title" ? "title" : "paused");
     this.ui.showWorkshop(this.state);
     this.audio.click();
   }
@@ -506,11 +572,16 @@ export class Game {
     this.audio.click();
     if (this.workshopReturn === "paused") {
       this.mode = "paused";
+      this.audio.setMusicMode("paused");
       this.ui.showPause(this.state, this.info.level);
     } else if (this.workshopReturn === "playing") {
       this.mode = "playing";
+      this.ui.setSignalVisible(true);
+      this.audio.setMusicMode(this.info?.isStorm ? "storm" : "playing");
     } else {
       this.mode = "title";
+      this.ui.setSignalVisible(false);
+      this.audio.setMusicMode("title");
       this.ui.showTitle(this.state, this.info);
     }
   }
@@ -664,6 +735,7 @@ export class Game {
 
     ui.el.camBtn.addEventListener("click", () => this.toggleCamera());
     ui.el.lightChip.addEventListener("click", () => this.toggleLightMode());
+    ui.el.signalBtn.addEventListener("click", () => this.activateSignal());
     ui.el.soundBtn.addEventListener("click", () => this.toggleSound());
     ui.el.menuBtn.addEventListener("click", () => this.openPause());
     ui.el.resumeBtn.addEventListener("click", () => this.resume());
@@ -831,7 +903,11 @@ export class Game {
       this.hudAcc = 0;
       this.ui.setCoins(state.coins);
       this.ui.setStars(state.stars);
-      if (this.play) this.ui.setCombo(this.play.combo, this.play.comboTimer / COMBO_TIME);
+      if (this.play) {
+        this.ui.setCombo(this.play.combo, this.play.comboTimer / COMBO_TIME);
+        this.ui.setSignal(this.play.signalCooldown, this.play.signalTime > 0);
+      }
+      this.audio.setMusicEnergy(this.mode === "playing" && this.play ? this.play.combo / 9 : 0);
       if (this.mode === "playing" && !this.introPending && !this.info.isStorm) {
         this.ui.setProgress(this.play.delivered, this.play.required);
       }

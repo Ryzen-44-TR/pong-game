@@ -189,6 +189,8 @@ export class BeaconBeam {
     this.targetPitch = basePitch;
     this.power = 1;
     this.width = 1;
+    this.signal = false;
+    this.signalMix = 0;
     this.length = 44;
     this.group = new THREE.Group();
     this.group.name = "Işık Huzmesi";
@@ -324,6 +326,10 @@ export class BeaconBeam {
     this.spot.position.copy(v);
   }
 
+  setSignal(on) {
+    this.signal = Boolean(on);
+  }
+
   setPower(power, width) {
     this.power = power;
     this.width = width;
@@ -362,6 +368,7 @@ export class BeaconBeam {
     this.time = time;
     this.yaw = damp(this.yaw, this.targetYaw, 9, dt);
     this.pitch = damp(this.pitch, this.targetPitch, 9, dt);
+    this.signalMix = damp(this.signalMix, this.signal ? 1 : 0, 7, dt);
 
     const dir = this.getBaseDir().clone();
 
@@ -391,7 +398,7 @@ export class BeaconBeam {
     this._q.setFromUnitVectors(UP, dir);
     this.group.quaternion.copy(this._q);
 
-    const power = this.power + extraBoost;
+    const power = this.power + extraBoost + this.signalMix * 0.9;
     for (const layer of this.layers) {
       layer.mat.uniforms.uTime.value = time;
       layer.mat.uniforms.uPower.value = power;
@@ -403,8 +410,8 @@ export class BeaconBeam {
         layer.mesh.scale.set(this.width, 1, this.width);
       }
     }
-    this.flare.material.opacity = 0.28 + Math.sin(time * 5.3) * 0.05;
-    this.flare.scale.setScalar(1.35 + Math.sin(time * 3.7) * 0.08);
+    this.flare.material.opacity = 0.28 + Math.sin(time * 5.3) * 0.05 + this.signalMix * 0.28;
+    this.flare.scale.setScalar(1.35 + Math.sin(time * 3.7) * 0.08 + this.signalMix * 0.55);
     for (const s of this.soft) {
       s.mat.opacity = s.base * (0.72 + Math.min(1.5, power) * 0.32) * (0.88 + Math.sin(time * 1.9 - s.dist * 0.22) * 0.12);
       s.sprite.scale.setScalar(s.size * (0.94 + this.width * 0.06));

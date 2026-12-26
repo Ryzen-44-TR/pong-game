@@ -17,6 +17,9 @@ const LOST = new THREE.Color(0xff7a55);
 
 export const COMBO_TIME = 6;
 export const URGENT_TIME = 9;
+export const SIGNAL_TIME = 4;
+export const SIGNAL_COOLDOWN = 18;
+export const REQUEST_TIME = 45;
 
 export class PlaySession {
   constructor({ world, state, audio, callbacks }) {
@@ -59,7 +62,12 @@ export class PlaySession {
     this.comboTimer = 0;
     this.bestComboThisLevel = 0;
     this.urgentCount = 0;
+    this.signalTime = 0;
+    this.signalCooldown = 0;
+    this.request = null;
+    this.requestTimer = 0;
     this.time = 0;
+    this.world.beam.setSignal?.(false);
   }
 
   start(info) {
@@ -87,6 +95,7 @@ export class PlaySession {
     this.spawnShip(this.info.featured);
     this.featuredSpawned = true;
     this.spawnTimer = 1.1;
+    this._rollRequest();
     this.cb.onProgress?.(0, this.required);
   }
 
@@ -106,6 +115,11 @@ export class PlaySession {
     this.stormStarted = false;
     this.combo = 0;
     this.comboTimer = 0;
+    this.signalTime = 0;
+    this.signalCooldown = 0;
+    this.request = null;
+    this.requestTimer = 0;
+    this.world.beam.setSignal?.(false);
     this.world.setStorm(false);
     this.world.mirrorBeam.active = false;
     this.hasMirrorTarget = false;
@@ -140,7 +154,9 @@ export class PlaySession {
     }
 
     this._updateSpawning(dt);
+    this._updateSignal(dt);
     const lit = this._updateCharging(dt);
+    this._updateRequest(dt);
     this._updateUrgent(dt);
     this._updateCombo(dt);
 
@@ -197,6 +213,81 @@ export class PlaySession {
       this.world.fleet.remove(ship);
       const broken = this.breakCombo();
       this.cb.onUrgentLost?.(ship, broken);
+    }
+  }
+
+  activateSignal() {
+    if (!this.active || this.clearing || this.signalCooldown > 0) return false;
+    this.signalTime = SIGNAL_TIME;
+    this.signalCooldown = SIGNAL_COOLDOWN;
+    this.world.beam.setSignal?.(true);
+    this.cb.onSignal?.();
+    return true;
+  }
+
+  _updateSignal(dt) {
+    if (this.signalCooldown > 0) {
+      this.signalCooldown = Math.max(0, this.signalCooldown - dt);
+    }
+    if (this.signalTime > 0) {
+      this.signalTime = Math.max(0, this.signalTime - dt);
+      if (this.signalTime <= 0) {
+        this.world.beam.setSignal?.(false);
+        this.cb.onSignalEnd?.();
+      }
+    }
+  }
+
+  _rollRequest() {
+    if (!this.active || this.info?.isStorm) {
+      this.request = null;
+      this.requestTimer = 0;
+      this.cb.onRequest?.(null);
+      return;
+    }
+    const pool = (this.info.pool || []).filter((t) => t !== "whale" && t !== "galleon");
+    const type = pool.length ? randomShipType(pool) : this.info.featured;
+    const need = 2;
+    this.request = {
+      type,
+      need,
+      done: 0,
+      gold: Math.round(60 + this.level * 12 + need * 25),
+      stars: 1,
+    };
+    this.requestTimer = REQUEST_TIME;
+    this.cb.onRequest?.(this.request);
+  }
+
+  _updateRequest(dt) {
+    if (!this.request) {
+      if (this.requestTimer > 0) {
+        this.requestTimer = Math.max(0, this.requestTimer - dt);
+        if (this.requestTimer <= 0) this._rollRequest();
+      }
+      return;
+    }
+    this.requestTimer = Math.max(0, this.requestTimer - dt);
+    if (this.requestTimer <= 0) {
+      this.request = null;
+      this._rollRequest();
+    }
+  }
+
+  _progressRequest(ship) {
+    const request = this.request;
+    if (!request || ship.type !== request.type) return;
+    request.done += 1;
+    if (request.done >= request.need) {
+      this.state.coins += request.gold;
+      this.state.stars += request.stars;
+      const finished = { ...request, done: request.need };
+      this.request = null;
+      this.requestTimer = 6;
+      this.cb.onRequestProgress?.(finished);
+      this.cb.onRequestComplete?.(finished);
+    } else {
+      this.cb.onRequestProgress?.(request);
     }
   }
 
@@ -289,7 +380,8 @@ export class PlaySession {
 
     let lit = false;
     const stormMul = this.stormStarted ? mods.stormFill : 1;
-    const baseRate = mods.charge * mods.beamPower * stormMul;
+    const signalMul = this.signalTime > 0 ? 1.85 : 1;
+    const baseRate = mods.charge * mods.beamPower * stormMul * signalMul;
     const rateFor = (ship) => baseRate / (ship.chargeTime || 2.5);
 
     for (const ship of ships) {
@@ -420,6 +512,7 @@ export class PlaySession {
     this.audio.bell();
     if (stars > 0) this.audio.star();
     this.cb.onDeliver?.(ship, gold, stars, { combo, mult: comboMult, urgent });
+    this._progressRequest(ship);
 
     if (!this.stormStarted) {
       this.cb.onProgress?.(this.delivered, this.required);

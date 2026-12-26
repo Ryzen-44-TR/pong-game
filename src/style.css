@@ -1278,3 +1278,139 @@ button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2p
   .pause-actions { gap: 6px; }
   .btn-secondary, .btn-primary { min-height: 44px; }
 }
+
+/* ---------------- liman talebi ---------------- */
+.request-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 5px 9px 5px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 188, 92, 0.42);
+  background: linear-gradient(180deg, rgba(48, 33, 15, 0.88), rgba(19, 13, 7, 0.92));
+  color: #f4dfb2;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 176, 0.14), 0 4px 14px rgba(0, 0, 0, 0.36);
+  transition: border-color 240ms, box-shadow 240ms;
+}
+.request-chip.done {
+  border-color: #ffe0a0;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.26), 0 0 18px rgba(255, 180, 70, 0.24);
+}
+.request-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(255, 191, 90, 0.12);
+  border: 1px solid rgba(255, 200, 110, 0.35);
+  color: #ffd58a;
+}
+.request-icon .icon { width: 16px; height: 16px; }
+.request-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.request-copy b {
+  font-family: var(--font-display);
+  font-size: 0.6em;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  color: #ffe4ac;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.request-copy span {
+  font-size: 0.55em;
+  letter-spacing: 0.015em;
+  color: #c7b48d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.request-progress {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 4px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+.request-progress i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #d68d31, #ffe7ab);
+  transition: width 200ms ease-out;
+}
+
+/* ---------------- fener sinyali ---------------- */
+.signal-btn {
+  position: absolute;
+  left: 4.5%;
+  bottom: calc(38% + 12px);
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 210, 130, 0.55);
+  background: radial-gradient(circle at 35% 30%, rgba(82, 57, 25, 0.96), rgba(18, 12, 6, 0.97));
+  color: #ffe2a1;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 236, 190, 0.22);
+  touch-action: manipulation;
+  transition: transform 150ms, opacity 200ms, box-shadow 200ms, border-color 200ms;
+}
+.signal-btn .icon {
+  width: 21px;
+  height: 21px;
+  filter: drop-shadow(0 0 7px rgba(255, 190, 90, 0.55));
+}
+.signal-btn b {
+  font-family: var(--font-display);
+  font-size: 0.44em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+}
+.signal-btn:active { transform: scale(0.95); }
+.signal-btn.active {
+  border-color: #ffe7a8;
+  box-shadow: 0 0 24px rgba(255, 190, 90, 0.52), inset 0 1px 0 rgba(255, 244, 205, 0.4);
+  animation: signalPulse 900ms ease-in-out infinite;
+}
+.signal-btn.cooling { opacity: 0.82; }
+.signal-ring {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(#ffd98d calc(var(--p, 100) * 1%), rgba(255, 255, 255, 0.13) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+}
+.signal-btn.hidden { display: none !important; }
+@keyframes signalPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+@media (max-height: 700px) {
+  .signal-btn {
+    width: 56px;
+    height: 56px;
+    bottom: calc(40% + 8px);
+  }
+  .signal-btn .icon { width: 19px; height: 19px; }
+  .request-chip { margin-top: 4px; }
+}

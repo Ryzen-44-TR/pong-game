@@ -1,4 +1,5 @@
 import { clamp, rand } from "./utils.js";
+import { MusicEngine } from "./music.js";
 
 /* ============================================================
    Ses motoru — dosyasız, tamamen prosedürel.
@@ -21,6 +22,9 @@ export class AudioEngine {
     this.ready = false;
     this.beamLevel = 0;
     this.weather = "sunset";
+    this.musicMode = "title";
+    this.musicEnergy = 0;
+    this.music = null;
     this._lastChime = 0;
   }
 
@@ -118,6 +122,18 @@ export class AudioEngine {
     shimmer.start();
     this.shimmer = shimmer;
 
+    // --- prosedürel müzik: pad + arp + bas, moda/havaya göre ---
+    try {
+      this.music = new MusicEngine(ctx, this.master);
+      this.music.setWeather(this.weather);
+      this.music.setMode(this.musicMode);
+      this.music.setEnergy(this.musicEnergy);
+      this.music.start();
+    } catch (err) {
+      console.warn("Müzik başlatılamadı.", err);
+      this.music = null;
+    }
+
     this.ready = true;
     this.setWeather(this.weather);
     this.setBeam(0);
@@ -160,8 +176,9 @@ export class AudioEngine {
   }
 
   setWeather(weather) {
-    if (!this.ready) return;
     this.weather = weather;
+    if (this.music) this.music.setWeather(weather);
+    if (!this.ready) return;
     const cfg = WEATHER_SOUND[weather] || WEATHER_SOUND.sunset;
     const t = this.ctx.currentTime;
     this.windGain.gain.setTargetAtTime(cfg.wind, t, 0.6);
@@ -170,6 +187,16 @@ export class AudioEngine {
     if (weather === "storm") this.whistleBand.frequency.setTargetAtTime(840, t, 1.2);
     else if (weather === "aurora") this.whistleBand.frequency.setTargetAtTime(1080, t, 1.5);
     else this.whistleBand.frequency.setTargetAtTime(620, t, 1.5);
+  }
+
+  setMusicMode(mode) {
+    this.musicMode = mode;
+    if (this.music) this.music.setMode(mode);
+  }
+
+  setMusicEnergy(value) {
+    this.musicEnergy = clamp(Number(value) || 0, 0, 1);
+    if (this.music) this.music.setEnergy(this.musicEnergy);
   }
 
   setBeam(level) {
@@ -340,6 +367,16 @@ export class AudioEngine {
     if (!this.ready) return;
     this.levelUp();
     this._noiseBurst({ dur: 1.6, peak: 0.04, type: "highpass", freq: 2400 });
+  }
+
+  signal() {
+    if (!this.ready) return;
+    [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => {
+      this._tone(f, { type: "triangle", dur: 0.75, peak: 0.07, delay: i * 0.055 });
+      this._tone(f * 2, { type: "sine", dur: 0.5, peak: 0.02, delay: i * 0.055 + 0.02 });
+    });
+    this._tone(240, { type: "sine", dur: 1.1, peak: 0.06, slideTo: 960 });
+    this._noiseBurst({ dur: 0.6, peak: 0.025, type: "highpass", freq: 2600 });
   }
 
   miss() {

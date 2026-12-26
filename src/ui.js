@@ -1,4 +1,4 @@
-import { formatNumber, formatOne, setText } from "./core/utils.js";
+import { clamp, formatNumber, formatOne, setText } from "./core/utils.js";
 import {
   STATIONS, STATION_KEYS, META, META_KEYS, POWERS, LIGHT_MODES,
   stationCost, metaCost, computeMods,
@@ -25,7 +25,8 @@ export class UI {
       "floaters", "hint", "banner", "bannerKicker", "bannerTitle", "bannerSub",
       "sheet", "sheetToggle", "toasts", "cameraToast", "flash", "upgradeCards",
       "comboChip", "comboLabel", "comboBar", "lightChip", "lightLabel",
-      "codexList", "codexCount",
+      "codexList", "codexCount", "requestChip", "requestName", "requestDetail", "requestBar",
+      "signalBtn", "signalLabel", "signalBar",
     ];
     for (const id of ids) this.el[id] = $(id);
     this.stationEls = {};
@@ -176,6 +177,43 @@ export class UI {
     }
     chip.classList.toggle("hot", combo >= 5);
     if (this.el.comboBar) this.el.comboBar.style.width = `${Math.max(0, Math.min(1, ratio)) * 100}%`;
+  }
+
+  setRequest(request) {
+    const chip = this.el.requestChip;
+    if (!chip) return;
+    if (!request || !request.type) {
+      chip.classList.add("hidden");
+      return;
+    }
+    const info = SHIP_INFO[request.type];
+    const done = Math.min(request.need, request.done || 0);
+    chip.classList.remove("hidden");
+    chip.classList.toggle("done", done >= request.need);
+    setText(this.el.requestName, info ? info.name : "Kargo");
+    setText(
+      this.el.requestDetail,
+      `${done}/${request.need} teslimat · +${formatNumber(request.gold)} altın +${request.stars} yıldız`
+    );
+    if (this.el.requestBar) this.el.requestBar.style.width = `${clamp(done / Math.max(1, request.need), 0, 1) * 100}%`;
+  }
+
+  setSignal(cooldown = 0, active = false) {
+    const btn = this.el.signalBtn;
+    if (!btn) return;
+    const cooling = cooldown > 0;
+    btn.classList.toggle("active", active);
+    btn.classList.toggle("cooling", cooling && !active);
+    btn.disabled = cooling && !active;
+    const ratio = cooling ? clamp(1 - cooldown / 18, 0, 1) : 1;
+    btn.style.setProperty("--p", String(Math.round(ratio * 100)));
+    if (this.el.signalLabel) {
+      setText(this.el.signalLabel, active ? "IŞIK!" : cooling ? `${Math.ceil(cooldown)} sn` : "SİNYAL");
+    }
+  }
+
+  setSignalVisible(visible) {
+    if (this.el.signalBtn) this.el.signalBtn.classList.toggle("hidden", !visible);
   }
 
   setLightMode(mode) {

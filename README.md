@@ -35,6 +35,12 @@ dikey 9:16 sahne olarak açılır.
   **×1,5 altın + 1 yıldız**. Süresi dolan gemi kaçar ve seriyi bozar.
 - **Işık modu:** HUD'daki mercek düğmesiyle **Geniş** (kolay nişan, geniş hüzme)
   ve **Odak** (dar hüzme, hızlı şarj, bol altın) arasında geçiş yap.
+- **Fener sinyali:** Sol alttaki yuvarlak düğme, **4 saniye** boyunca şarjı
+  **%85 hızlandırır**; **18 saniyede** bir kullanılabilir. Acil kargo veya son
+  bir gemiyi yetiştirmek için sakla.
+- **Liman talebi:** Üstteki talepte istenen gemi türünden **2 teslimat** yap;
+  ekstra altın ve **+1 yıldız** kazan. Talep tamamlanmazsa ceza yoktur, süre
+  dolunca yenisi gelir.
 - **Yükselt:** Altınla Rüzgar Gülü (pasif gelir), Kristal Ayna (ikinci gemiye
   yan ışın) ve Yakıt Deposu (ışık gücü) istasyonlarını geliştir. Kartın herhangi
   bir yerine dokunmak yeterli.
@@ -65,7 +71,7 @@ sıfırlayabilirsin.
 | `src/game/content.js` | İstasyonlar, ışık modları, kalıcı geliştirmeler, güç kartları, ekonomi |
 | `src/world/scene.js` | Sahne, ışıklar, tema geçişleri, kamera, fırtına |
 | `src/world/*.js` | Ada, gemi filosu, fener huzmesi, gökyüzü, bulut denizi, parçacıklar |
-| `src/core/*.js` | Yardımcılar, prosedürel dokular, WebAudio, kayıt |
+| `src/core/*.js` | Yardımcılar, prosedürel dokular, WebAudio, müzik, kayıt |
 | `src/ui.js` | HUD, seri/ışık göstergeleri, gemi günlüğü, paneller, bildirimler |
 
 - **Three.js** (r188) ile prosedürel 3B sahne; tüm dokular çalışma anında
@@ -76,6 +82,11 @@ sıfırlayabilirsin.
   `codex`) dahil edilir.
 - WebAudio ile prosedürel rüzgar, fener uğultusu, şarj tınıları, teslimat zili
   ve gök gürültüsü.
+- **Uyarlanabilir müzik:** `src/core/music.js` içinde dosyasız, prosedürel bir
+  Am–F–C–G pad/arp/bas döngüsü üretilir. Başlık, oyun, fırtına, duraklatma ve
+  ödül modlarına; gün batımı/alacakaranlık/kutup ışıkları/fırtına havasına ve
+  seri enerjisine göre açılır, kısılır ve filtrelenir. Ses düğmesi tüm sesi
+  (müzik dahil) kapatır.
 - FPS düşerse grafik otomatik olarak dengeli moda alınır (gölge ve bloom kapanır).
 
 `legacy-pong/` klasörü, deponun ilk halindeki klasik Pong oyununu arşiv olarak
