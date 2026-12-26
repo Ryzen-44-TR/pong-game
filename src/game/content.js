@@ -1,0 +1,219 @@
+import { pick, shuffle } from "../core/utils.js";
+import { SHIP_ORDER } from "../world/ships.js";
+
+/* ============================================================
+   Oyun içeriği: bölümler, istasyonlar, kalıcı geliştirmeler,
+   güçlendirme kartları ve ekonomi eğrileri.
+   ============================================================ */
+
+export const STATIONS = {
+  wind: {
+    name: "Rüzgar Gülü",
+    icon: "wind",
+    baseCost: 320,
+    growth: 1.55,
+    max: 12,
+    blurb: "Pasif altın üretir",
+  },
+  mirror: {
+    name: "Kristal Ayna",
+    icon: "crystal",
+    baseCost: 680,
+    growth: 1.56,
+    max: 12,
+    blurb: "İkinci gemiye yan ışın",
+  },
+  fuel: {
+    name: "Yakıt Deposu",
+    icon: "fuel",
+    baseCost: 480,
+    growth: 1.54,
+    max: 12,
+    blurb: "Işık gücü ve genişliği",
+  },
+};
+
+export const STATION_KEYS = ["wind", "mirror", "fuel"];
+
+export function stationCost(key, level) {
+  const s = STATIONS[key];
+  return Math.round((s.baseCost * Math.pow(s.growth, level)) / 10) * 10;
+}
+
+export const META = {
+  lens: {
+    name: "Fener Merceği",
+    icon: "lens",
+    baseCost: 12,
+    growth: 1.72,
+    max: 10,
+    blurb: "Işık gücü ve genişliği kalıcı olarak artar.",
+    effect: (lv) => `Işık +%${lv * 8} · genişlik +%${lv * 5}`,
+  },
+  vane: {
+    name: "Ada Rüzgarlığı",
+    icon: "vane",
+    baseCost: 10,
+    growth: 1.68,
+    max: 10,
+    blurb: "Rüzgar Gülü'nün pasif gelirini büyütür.",
+    effect: (lv) => `Pasif gelir +%${lv * 20}`,
+  },
+  starPull: {
+    name: "Yıldız Çekimi",
+    icon: "magnet",
+    baseCost: 16,
+    growth: 1.78,
+    max: 10,
+    blurb: "Her teslimatta daha fazla yıldız taşı düşer.",
+    effect: (lv) => `Teslimat başına +${Math.ceil(lv / 2)} yıldız`,
+  },
+};
+
+export const META_KEYS = ["lens", "vane", "starPull"];
+
+export function metaCost(key, level) {
+  const m = META[key];
+  return Math.ceil(m.baseCost * Math.pow(m.growth, level));
+}
+
+export const LEVEL_NAMES = [
+  "Bulut Geçidi",
+  "Sıcak Rüzgârlar",
+  "Bakır Ufuk",
+  "Yıldız Kervanı",
+  "Sisli Boğaz",
+  "Altın Alacakaranlık",
+  "Kuzey Feneri",
+  "Sessiz Yükseklik",
+  "Yıldız Tozu",
+  "Kara Fırtına",
+];
+
+const ROMAN = ["", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"];
+
+export function levelInfo(level) {
+  const n = Math.max(1, Math.floor(level));
+  const chapter = (n - 1) % 10;
+  const cycle = Math.floor((n - 1) / 10);
+  const weather = chapter < 3 ? "sunset" : chapter < 6 ? "twilight" : chapter < 9 ? "aurora" : "storm";
+  const isStorm = n % 10 === 0;
+  const required = isStorm ? 0 : Math.min(3 + Math.floor((n - 1) / 2), 8);
+  const pool = n <= 5 ? SHIP_ORDER.slice(0, n) : SHIP_ORDER.slice();
+  const featured = isStorm ? "galleon" : n <= 5 ? SHIP_ORDER[n - 1] : SHIP_ORDER[chapter % SHIP_ORDER.length];
+  const name = LEVEL_NAMES[chapter] + (cycle > 0 ? ROMAN[Math.min(cycle, ROMAN.length - 1)] || ` ${cycle + 1}` : "");
+  return {
+    level: n,
+    chapter,
+    cycle,
+    name,
+    weather,
+    isStorm,
+    required,
+    pool,
+    featured,
+    stormDuration: 25,
+    title: `BÖLÜM ${n} · ${name.toLocaleUpperCase("tr-TR")}`,
+  };
+}
+
+/* ---------------- güçlendirme kartları ---------------- */
+export const POWERS = {
+  warm: {
+    name: "Sıcak Akım",
+    icon: "bolt",
+    desc: "Şarj hızı %25 artar.",
+  },
+  wide: {
+    name: "Geniş Huzme",
+    icon: "lens",
+    desc: "Işık hüzmesi %22 genişler, nişan almak kolaylaşır.",
+  },
+  parcel: {
+    name: "Ağır Kargo",
+    icon: "coin",
+    desc: "Her teslimat %30 daha fazla altın getirir.",
+  },
+  wind: {
+    name: "Bereketli Rüzgar",
+    icon: "vane",
+    desc: "Rüzgar Gülü'nün pasif geliri %60 artar.",
+  },
+  echo: {
+    name: "Kristal Yankı",
+    icon: "crystal",
+    desc: "Kristal Ayna'nın yan ışını %35 güçlenir.",
+  },
+  storm: {
+    name: "Fırtına Kalkanı",
+    icon: "storm",
+    desc: "Fırtınada ışık süresi %30 daha hızlı dolar.",
+  },
+  star: {
+    name: "Yıldız Tozu",
+    icon: "star",
+    desc: "Her teslimatta +1 yıldız taşı kazanırsın.",
+  },
+  reach: {
+    name: "Uzak Işık",
+    icon: "ship",
+    desc: "Işın menzili ve isabet alanı %18 artar.",
+  },
+  fuel: {
+    name: "Bekçi Ateşi",
+    icon: "fuel",
+    desc: "Fener ışığı %20 daha güçlü yanar.",
+  },
+};
+
+export const POWER_IDS = Object.keys(POWERS);
+
+export function rollPowers(count = 3) {
+  return shuffle(POWER_IDS).slice(0, count);
+}
+
+export function countPowers(powers) {
+  const counts = {};
+  for (const id of powers) counts[id] = (counts[id] || 0) + 1;
+  return counts;
+}
+
+/* ---------------- oyuncul istatistikleri ---------------- */
+export function computeMods(state) {
+  const p = countPowers(state.powers || []);
+  const st = state.stations;
+  const meta = state.meta;
+  return {
+    charge: 1 + 0.25 * (p.warm || 0) + meta.lens * 0.04,
+    width: 1 + 0.22 * (p.wide || 0) + meta.lens * 0.05 + st.fuel * 0.02,
+    reach: 1 + 0.18 * (p.reach || 0) + meta.lens * 0.03,
+    beamPower: 1 + 0.2 * (p.fuel || 0) + st.fuel * 0.1 + meta.lens * 0.08,
+    gold: 1 + 0.3 * (p.parcel || 0),
+    passive: (0.3 + 0.55 * st.wind) * (1 + 0.6 * (p.wind || 0) + meta.vane * 0.2),
+    starBonus: (p.star || 0) + Math.ceil(meta.starPull / 2),
+    mirrorRate: st.mirror > 0 || p.echo ? Math.min(1.1, 0.32 + st.mirror * 0.055 + 0.35 * (p.echo || 0)) : 0,
+    stormFill: 1 + 0.3 * (p.storm || 0),
+    beamBoost: 0.06 * st.fuel + 0.03 * meta.lens,
+  };
+}
+
+export function shipGold(shipType, level, reward, mods) {
+  const base = reward;
+  const levelMul = 1 + (level - 1) * 0.11;
+  return Math.round(base * levelMul * mods.gold);
+}
+
+export function shipStars(level, mods, isGhost) {
+  const base = 1 + Math.floor(level / 3) + mods.starBonus + (isGhost ? 1 : 0);
+  return base;
+}
+
+export function stormRewards({ continuity, delivered, level }) {
+  const stars = 2 + Math.round(continuity * 8) + Math.floor(delivered * 1.5) + Math.floor(level / 10);
+  const gold = Math.round((320 + delivered * 120 + continuity * 800) * (1 + level * 0.03));
+  return { stars, gold, continuity };
+}
+
+export function randomShipType(pool) {
+  return pick(pool);
+}
