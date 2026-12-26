@@ -397,6 +397,34 @@ export class AudioEngine {
     this._noiseBurst({ dur: 0.28, peak: 0.06, type: "lowpass", freq: 380 });
   }
 
+  // fenerden gemiye vuruş: fenerin kristal/elektrik karakterine göre
+  hit(kind = "crystal", crit = false) {
+    if (!this.ready) return;
+    if (kind === "electric") {
+      this._tone(760, { type: "square", dur: 0.07, peak: 0.022, slideTo: 520 });
+      this._tone(1420, { type: "triangle", dur: 0.1, peak: 0.03, slideTo: 1050 });
+    } else if (kind === "ice") {
+      this._tone(1174.66, { type: "sine", dur: 0.16, peak: 0.032, slideTo: 1567.98 });
+      this._tone(2349.32, { type: "sine", dur: 0.1, peak: 0.018 });
+    } else {
+      this._tone(987.77, { type: "triangle", dur: 0.08, peak: 0.03, slideTo: 659.25 });
+      this._tone(1975.53, { type: "sine", dur: 0.12, peak: 0.018 });
+    }
+    if (crit) {
+      // keskin metalik çınlama
+      this._tone(2637.02, { type: "sine", dur: 0.34, peak: 0.055 });
+      this._tone(3520, { type: "sine", dur: 0.22, peak: 0.032, delay: 0.015 });
+      this._noiseBurst({ dur: 0.14, peak: 0.028, type: "highpass", freq: 4200, q: 1.2 });
+    }
+  }
+
+  shieldHit() {
+    if (!this.ready) return;
+    this._tone(64, { type: "sine", dur: 0.34, peak: 0.11, slideTo: 42 });
+    this._tone(420, { type: "triangle", dur: 0.22, peak: 0.04, slideTo: 300 });
+    this._noiseBurst({ dur: 0.24, peak: 0.045, type: "lowpass", freq: 520 });
+  }
+
   raiderDown() {
     if (!this.ready) return;
     this._tone(392, { type: "triangle", dur: 0.3, peak: 0.055, slideTo: 196 });

@@ -1,5 +1,6 @@
 import { pick, shuffle } from "../core/utils.js";
 import { SHIP_ORDER } from "../world/ships.js";
+import { equippedStats, LANTERN_BY_ID, equippedLantern } from "./lighthouses.js";
 
 /* ============================================================
    Oyun içeriği: bölümler, istasyonlar, kalıcı geliştirmeler,
@@ -29,7 +30,7 @@ export const STATIONS = {
     baseCost: 480,
     growth: 1.54,
     max: 12,
-    blurb: "Işık gücü ve genişliği",
+    blurb: "Fener canı ve ışık dayanıklılığı",
   },
   tower: {
     name: "Kule Zırhı",
@@ -41,7 +42,8 @@ export const STATIONS = {
   },
 };
 
-export const STATION_KEYS = ["wind", "mirror", "fuel", "tower"];
+// Tycoon ekranında üç bina görünür; Kule Zırhı eski kayıtlarla uyumluluk için içeride tutulur.
+export const STATION_KEYS = ["wind", "mirror", "fuel"];
 
 export function stationCost(key, level) {
   const s = STATIONS[key];
@@ -216,22 +218,30 @@ export function computeMods(state) {
   const st = state.stations;
   const meta = state.meta;
   const lm = LIGHT_MODES[state.lightMode] || LIGHT_MODES.wide;
+  const lantern = equippedStats(state);
+  const lanternCfg = LANTERN_BY_ID[lantern.id];
+  const fuel = st.fuel || 0;
+  const tower = st.tower || 0;
   return {
     lightMode: state.lightMode === "focus" ? "focus" : "wide",
-    charge: (1 + 0.25 * (p.warm || 0) + meta.lens * 0.04) * lm.charge,
-    width: (1 + 0.22 * (p.wide || 0) + meta.lens * 0.05 + st.fuel * 0.02) * lm.width,
+    charge: (1 + 0.25 * (p.warm || 0) + meta.lens * 0.04) * lm.charge * lantern.charge,
+    width: (1 + 0.22 * (p.wide || 0) + meta.lens * 0.05 + fuel * 0.02) * lm.width * lantern.width,
     reach: 1 + 0.18 * (p.reach || 0) + meta.lens * 0.03,
-    beamPower: (1 + 0.2 * (p.fuel || 0) + st.fuel * 0.1 + meta.lens * 0.08) * lm.power,
+    beamPower: (1 + 0.2 * (p.fuel || 0) + fuel * 0.1 + meta.lens * 0.08) * lm.power,
     gold: (1 + 0.3 * (p.parcel || 0)) * lm.gold * (state.codexComplete ? 1.12 : 1),
     passive: (0.12 + 0.18 * st.wind) * (1 + 0.5 * (p.wind || 0) + meta.vane * 0.15),
-    // fener savunması: akıncılar geldikçe kule zırhı can/onarım verir
-    maxHp: 100 + (st.tower || 0) * 16,
-    repairMul: Math.max(0.6, 1 - (st.tower || 0) * 0.03),
-    hullRegen: (st.tower || 0) * 0.03,
+    // fener savunması: Yakıt Deposu can ve onarım verir (eski Kule Zırhı bonusu korunur)
+    maxHp: 100 + fuel * 16 + tower * 8,
+    repairMul: Math.max(0.55, 1 - tower * 0.03 - fuel * 0.01),
+    hullRegen: fuel * 0.02 + tower * 0.03,
     starBonus: (p.star || 0) + Math.ceil(meta.starPull / 2),
     mirrorRate: st.mirror > 0 || p.echo ? Math.min(1.1, 0.32 + st.mirror * 0.055 + 0.35 * (p.echo || 0)) : 0,
     stormFill: 1 + 0.3 * (p.storm || 0),
-    beamBoost: 0.06 * st.fuel + 0.03 * meta.lens,
+    beamBoost: 0.06 * fuel + 0.03 * meta.lens,
+    // RPG feneri: hüzme rengi, hasar, kritik ve özel vuruş türü
+    lantern: { ...lantern, cfg: lanternCfg, equipped: equippedLantern(state) },
+    damage: lantern.damage,
+    crit: lantern.crit,
   };
 }
 

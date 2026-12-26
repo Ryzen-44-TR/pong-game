@@ -8,6 +8,7 @@ import { createMaterials } from "./materials.js";
 import { SkyDome } from "./sky.js";
 import { CloudField, CloudSea, RainField } from "./clouds.js";
 import { Island } from "./island.js";
+import { LighthouseShowcase } from "./lighthouseShowcase.js";
 import { ShipFleet } from "./ships.js";
 import { AirRaid } from "./raiders.js";
 import { BeaconBeam, MirrorBeam } from "./beam.js";
@@ -280,6 +281,7 @@ export class World {
     this.camBase = {
       wide: { distance: 23.2, elevation: THREE.MathUtils.degToRad(20), targetY: 4.6 },
       close: { distance: 19.2, elevation: THREE.MathUtils.degToRad(18), targetY: 3.7 },
+      showcase: { distance: 15.4, elevation: THREE.MathUtils.degToRad(12), targetY: 4.6 },
     };
   }
 
@@ -359,6 +361,11 @@ export class World {
     this.island = new Island(this.bank, this.mats);
     this.scene.add(this.island.group);
 
+    // Fenerler ekranı: adanın yerine dönen seçili fener modeli
+    this.showcase = new LighthouseShowcase();
+    this.showcaseActive = false;
+    this.scene.add(this.showcase.group);
+
     this.beam = new BeaconBeam(this.bank);
     this.beam.setOrigin(this.island.anchors.light);
     this.beam.addTo(this.scene);
@@ -385,6 +392,7 @@ export class World {
     this.shieldDome.position.set(lightAnchor.x, lightAnchor.y - 2.1, lightAnchor.z);
     this.shieldDome.visible = false;
     this.shieldDome.renderOrder = 13;
+    this.shieldFlash = 0;
     this.scene.add(this.shieldDome);
 
     this.fleet = new ShipFleet(this.mats, this.bank, this.camera);
@@ -461,7 +469,7 @@ export class World {
     const halfTan = 0.338;
     const fov = 2 * Math.atan(halfTan / aspect);
     const deg = clamp(THREE.MathUtils.radToDeg(fov), 46, 72);
-    return this.cam.mode === "close" ? Math.min(74, deg * 1.02) : deg;
+    return this.cam.mode === "close" || this.cam.mode === "showcase" ? Math.min(74, deg * 1.02) : deg;
   }
 
   setQuality(q) {
@@ -480,8 +488,50 @@ export class World {
   }
 
   setCameraMode(mode) {
-    this.cam.mode = mode === "close" ? "close" : "wide";
+    this.cam.mode = mode === "close" ? "close" : mode === "showcase" ? "showcase" : "wide";
     this.resize();
+  }
+
+  setShowcaseMode(active, lantern = null) {
+    const on = Boolean(active);
+    this.showcaseActive = on;
+    this.cam.mode = on ? "showcase" : this.cam.mode === "showcase" ? "wide" : this.cam.mode;
+    this.cam.idle = !on;
+    if (on) {
+      this.cam.tiltAz = 0;
+      this.cam.tiltElev = 0;
+      this.cam.roll = 0;
+      this.cam.intro.active = false;
+    }
+    this.showcase.group.visible = on;
+    this.island.group.visible = !on;
+    this.fleet.root.visible = !on;
+    this.fleet.ringRoot.visible = !on;
+    this.raiders.group.visible = !on;
+    this.beam.group.visible = !on;
+    this.beam.spot.visible = !on;
+    this.mirrorBeam.group.visible = !on;
+    this.shieldDome.visible = false;
+    this.bolt.visible = !on;
+    this.rain.points.visible = false;
+    if (on) {
+      this.setCameraMode("showcase");
+      if (lantern) this.showcase.setLantern(lantern);
+    }
+    this.resize();
+  }
+
+  setShowcaseLantern(lantern) {
+    if (lantern) this.showcase.setLantern(lantern);
+  }
+
+  setBeamTint(lantern) {
+    if (!lantern) return;
+    this.beam.setColors(lantern.beam, lantern.core, lantern.glow);
+  }
+
+  flashShield() {
+    this.shieldFlash = 1;
   }
 
   toggleCameraMode() {
@@ -749,11 +799,14 @@ export class World {
     if (!this.shieldDome) return;
     const target = this.shieldActive ? 1 : 0;
     this.shieldMix += (target - this.shieldMix) * Math.min(1, dt * 5.5);
-    if (this.shieldMix > 0.01 || this.shieldActive) {
+    this.shieldFlash = Math.max(0, this.shieldFlash - dt * 2.6);
+    if (this.shieldMix > 0.01 || this.shieldActive || this.shieldFlash > 0.01) {
       this.shieldDome.visible = true;
       const pulse = 0.82 + 0.18 * Math.sin(time * 4.2);
-      this.shieldMat.opacity = (0.055 + 0.14 * this.shieldMix) * pulse;
-      this.shieldDome.scale.setScalar(1 + (1 - this.shieldMix) * 0.1 + Math.sin(time * 3.1) * 0.012);
+      const flash = this.shieldFlash;
+      this.shieldMat.color.setHex(flash > 0.01 ? 0xff5240 : 0xffd27a);
+      this.shieldMat.opacity = (0.055 + 0.14 * this.shieldMix + flash * 0.14) * pulse;
+      this.shieldDome.scale.setScalar(1 + (1 - this.shieldMix) * 0.1 + Math.sin(time * 3.1) * 0.012 + Math.sin(time * 70) * flash * 0.035);
       this.shieldDome.rotation.y += dt * 0.16;
     } else {
       this.shieldDome.visible = false;
@@ -799,6 +852,13 @@ export class World {
     this.sky.update(time, this.camera);
     for (const field of this.clouds) {
       field.update(time);
+    }
+
+    if (this.showcaseActive) {
+      this.showcase.update(dt, time);
+      this._updateStorm(dt, time);
+      this._updateCamera(dt, time);
+      return;
     }
 
     this.island.update(time, dt, {

@@ -1,3 +1,5 @@
+import { LANTERN_IDS, LANTERN_MAX_LEVEL, DEFAULT_LANTERN, ensureLanternState } from "../game/lighthouses.js";
+
 const KEY = "gokyuzu-feneri-save-v1";
 
 export function dayKey(date = new Date()) {
@@ -19,7 +21,7 @@ export function previousDayKey(key) {
 
 export function defaultState() {
   return {
-    version: 1,
+    version: 2,
     coins: 320,
     stars: 4,
     level: 1,
@@ -39,6 +41,12 @@ export function defaultState() {
     quality: "high",
     camera: "wide",
     tutorialSeen: false,
+    lanterns: {
+      unlocked: [DEFAULT_LANTERN],
+      levels: { [DEFAULT_LANTERN]: 1 },
+      equipped: DEFAULT_LANTERN,
+    },
+    idle: { pending: 0, at: Date.now() },
   };
 }
 
@@ -102,6 +110,34 @@ function sanitize(raw) {
     // güç kartları bilinçli olarak üst üste birikebilir
     out.powers = raw.powers.filter((p) => typeof p === "string").slice(0, 30);
   }
+
+  // on RPG feneri: açılanlar, seviyeleri ve kuşanılan fener
+  out.lanterns = {
+    unlocked: [DEFAULT_LANTERN],
+    levels: { [DEFAULT_LANTERN]: 1 },
+    equipped: DEFAULT_LANTERN,
+  };
+  if (raw.lanterns && typeof raw.lanterns === "object") {
+    const unlocked = Array.isArray(raw.lanterns.unlocked) ? raw.lanterns.unlocked : [];
+    for (const id of unlocked) {
+      if (LANTERN_IDS.includes(id) && !out.lanterns.unlocked.includes(id)) out.lanterns.unlocked.push(id);
+    }
+    for (const id of out.lanterns.unlocked) {
+      const lv = raw.lanterns.levels && typeof raw.lanterns.levels === "object" ? raw.lanterns.levels[id] : 1;
+      out.lanterns.levels[id] = num(lv, 1, 1, LANTERN_MAX_LEVEL);
+    }
+    if (LANTERN_IDS.includes(raw.lanterns.equipped) && out.lanterns.unlocked.includes(raw.lanterns.equipped)) {
+      out.lanterns.equipped = raw.lanterns.equipped;
+    }
+  }
+  ensureLanternState(out);
+
+  // rüzgâr gülünün çevrimdışı biriktirdiği altın
+  const idleRaw = raw.idle && typeof raw.idle === "object" ? raw.idle : {};
+  out.idle = {
+    pending: num(idleRaw.pending, 0, 0, 2000000000),
+    at: num(idleRaw.at, Date.now(), 0, 9999999999999),
+  };
   return out;
 }
 
@@ -127,6 +163,7 @@ export function saveState(state, immediate = false) {
   pending = state;
   const commit = () => {
     try {
+      if (pending?.idle) pending.idle.at = Date.now();
       localStorage.setItem(KEY, JSON.stringify(pending));
     } catch (err) {
       console.warn("Kayıt yazılamadı.", err);

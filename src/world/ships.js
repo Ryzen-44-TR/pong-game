@@ -937,6 +937,12 @@ export class ShipFleet {
     ship.ringMat.uniforms.uTimer.value = Math.max(0, Math.min(1, ratio));
   }
 
+  applySlow(ship, duration = 1.4, mul = 0.72) {
+    if (!ship || ship.delivered) return;
+    ship.slowTime = Math.max(ship.slowTime || 0, duration);
+    ship.slowMul = Math.max(0.35, Math.min(1, mul));
+  }
+
   setCourier(ship) {
     if (!ship.ringMat) return;
     ship.ringMat.uniforms.uColor.value.setHex(0xffe6a0);
@@ -980,6 +986,11 @@ export class ShipFleet {
   update(dt, time) {
     for (const ship of this.ships.slice()) {
       ship.age += dt;
+      let speed = ship.speed;
+      if (ship.slowTime > 0) {
+        ship.slowTime = Math.max(0, ship.slowTime - dt);
+        speed *= ship.slowMul || 0.72;
+      }
 
       // teslim edilen gemi iskeleye doğru süzülüp küçülür
       if (ship.returning) {
@@ -995,7 +1006,7 @@ export class ShipFleet {
         continue;
       }
 
-      ship.group.position.x += ship.dir * ship.speed * dt;
+      ship.group.position.x += ship.dir * speed * dt;
       ship.group.position.y = ship.baseY + Math.sin(time * 0.72 + ship.phase) * 0.32;
 
       // hafif yalpalama

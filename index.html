@@ -169,6 +169,32 @@
         <path d="M16 14v8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
         <circle cx="16" cy="9.8" r="1.5" fill="currentColor"/>
       </symbol>
+
+      <symbol id="i-home" viewBox="0 0 32 32">
+        <path d="M5 14.5L16 5l11 9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M8 13.5V26h16V13.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/>
+        <path d="M13 26v-7h6v7" fill="none" stroke="currentColor" stroke-width="2"/>
+      </symbol>
+      <symbol id="i-gear" viewBox="0 0 32 32">
+        <path d="M16 10.2a5.8 5.8 0 1 0 0 11.6 5.8 5.8 0 0 0 0-11.6z" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M16 4v3M16 25v3M4 16h3M25 16h3M7.5 7.5l2.1 2.1M22.4 22.4l2.1 2.1M24.5 7.5l-2.1 2.1M9.6 22.4l-2.1 2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="i-lighthouse" viewBox="0 0 32 32">
+        <path d="M12 27l1.4-13h5.2L20 27z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M11 14h10M12.6 20h6.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M13 10h6l1.5-2.5h-9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M14 7.5V5h4v2.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M9 8L3 5M23 8l6-3M10 11.5L4 11M22 11.5l6-.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+      </symbol>
+      <symbol id="i-map" viewBox="0 0 32 32">
+        <path d="M5 8l7-3 8 3 7-3v19l-7 3-8-3-7 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+        <path d="M12 5v19M20 8v19" stroke="currentColor" stroke-width="1.6" opacity=".8"/>
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 32 32">
+        <rect x="7" y="14" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <path d="M11 14v-3a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/>
+        <circle cx="16" cy="21" r="1.8" fill="currentColor"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -179,97 +205,40 @@
     <div id="vignette" aria-hidden="true"></div>
     <div id="dangerVignette" class="danger-vignette" aria-hidden="true"></div>
     <div id="lensStun" class="lens-stun" aria-hidden="true"></div>
+    <div id="shieldFlash" class="shield-flash" aria-hidden="true"></div>
+    <div id="damageLayer" class="damage-layer" aria-hidden="true"></div>
 
-    <!-- ============ oyun içi arayüz ============ -->
+    <!-- ============ oyun içi arayüz: yalnızca bölüm + can ============ -->
     <header id="hud" class="hidden">
-      <div class="hud-top">
-        <div class="wallet">
-          <button class="wallet-pill" id="coinPill" aria-label="Altınlarım">
-            <svg class="icon coin-icon"><use href="#i-coin"/></svg>
-            <span id="coinValue">0</span>
-            <span class="plus" aria-hidden="true">+</span>
-          </button>
-          <button class="wallet-pill star-pill" id="starPill" aria-label="Yıldız taşlarım">
-            <svg class="icon star-icon"><use href="#i-star"/></svg>
-            <span id="starValue">0</span>
-            <span class="plus" aria-hidden="true">+</span>
-          </button>
-        </div>
-
-        <div class="level-plaque">
-          <div class="plaque-ornament left"></div>
-          <div class="plaque-inner">
-            <h1 id="levelTitle">BÖLÜM 1 · BULUT GEÇİDİ</h1>
-            <div class="level-progress">
-              <div class="progress-track"><i id="levelBar"></i></div>
-              <span id="levelCount">0/3</span>
-            </div>
-            <div class="hull-line hidden" id="hullLine">
-              <svg class="icon hull-icon"><use href="#i-shield"/></svg>
-              <span class="hull-track"><i id="hullBar"></i></span>
-              <b id="hullText">100</b>
-              <button id="repairBtn" class="repair-btn" type="button" title="Feneri onar"><svg class="icon"><use href="#i-coin"/></svg><span id="repairCost">45</span></button>
-            </div>
-          </div>
-          <div class="plaque-ornament right"></div>
-        </div>
-
-        <div class="hud-buttons">
-          <button class="icon-btn cam-btn" id="camBtn" aria-label="Kamera açısını değiştir">
-            <svg class="icon"><use href="#i-camera"/></svg>
-          </button>
-          <div class="mini-buttons">
-            <button class="icon-btn small" id="soundBtn" aria-label="Sesi aç veya kapat">
-              <svg class="icon"><use href="#i-sound"/></svg>
-            </button>
-            <button class="icon-btn small" id="menuBtn" aria-label="Oyunu duraklat">
-              <svg class="icon"><use href="#i-pause"/></svg>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div class="hud-under">
-        <div id="comboChip" class="combo-chip hidden">
-          <svg class="icon"><use href="#i-bolt"/></svg>
-          <b id="comboLabel">SERİ ×2</b>
-          <span class="combo-track"><i id="comboBar"></i></span>
-        </div>
-        <button id="lightChip" class="light-chip" aria-label="Işık modunu değiştir">
-          <svg class="icon"><use href="#i-lens"/></svg>
-          <span id="lightLabel">GENİŞ</span>
+      <div class="battle-bar">
+        <button id="menuBtn" class="battle-icon" aria-label="Oyunu duraklat">
+          <svg class="icon"><use href="#i-pause"/></svg>
         </button>
-        <div class="weather-chip" id="weatherChip">
-          <svg class="icon"><use href="#i-sunset"/></svg>
-          <span id="weatherLabel">Sıcak Gün Batımı</span>
-        </div>
-
-        <div class="storm-meter hidden" id="stormMeter">
-          <div class="storm-top">
-            <span class="storm-label"><svg class="icon"><use href="#i-storm"/></svg> FIRTINA</span>
-            <b id="stormPct">%0</b>
+        <div class="battle-center">
+          <div class="battle-level"><span>BÖLÜM</span><b id="battleLevel">1</b></div>
+          <div class="battle-hull hidden" id="hullLine">
+            <svg class="icon"><use href="#i-shield"/></svg>
+            <span class="battle-hull-track"><i id="hullBar"></i></span>
+            <b id="hullText">100</b>
+            <button id="repairBtn" class="repair-btn" type="button" title="Feneri onar"><svg class="icon"><use href="#i-coin"/></svg><span id="repairCost">45</span></button>
           </div>
-          <div class="storm-track"><i id="stormBar"></i></div>
-          <div class="storm-time" id="stormTime">25 sn</div>
         </div>
+        <span class="battle-spacer" aria-hidden="true"></span>
       </div>
 
-      <div id="requestChip" class="request-chip hidden">
-        <span class="request-icon"><svg class="icon"><use href="#i-ship"/></svg></span>
-        <div class="request-copy">
-          <b>LİMAN TALEBİ · <span id="requestName">Posta Balonu</span></b>
-          <span id="requestDetail">0/2 teslimat · +86 altın +1 yıldız</span>
-        </div>
-        <span class="request-progress"><i id="requestBar"></i></span>
-      </div>
-
-      <div id="dailyChip" class="daily-chip hidden">
-        <span class="daily-icon"><svg class="icon"><use href="#i-star"/></svg></span>
-        <div class="daily-copy">
-          <b>GÜNLÜK LİMAN SÖZLEŞMESİ</b>
-          <span id="dailyDetail">0/3 teslimat · +3 yıldız</span>
-        </div>
-        <span class="daily-progress"><i id="dailyBar"></i></span>
+      <!-- Eski bilgi kutuları artık görünmez; oyun mantığı aynı ID'leri kullanır. -->
+      <div class="legacy-hud" aria-hidden="true">
+        <h1 id="levelTitle">BÖLÜM 1</h1>
+        <div class="progress-track"><i id="levelBar"></i></div>
+        <span id="levelCount">0/3</span>
+        <button class="icon-btn cam-btn" id="camBtn" aria-label="Kamera açısını değiştir"><svg class="icon"><use href="#i-camera"/></svg></button>
+        <button class="icon-btn small" id="soundBtn" aria-label="Sesi aç veya kapat"><svg class="icon"><use href="#i-sound"/></svg></button>
+        <div id="comboChip" class="combo-chip"><svg class="icon"><use href="#i-bolt"/></svg><b id="comboLabel">SERİ ×2</b><span class="combo-track"><i id="comboBar"></i></span></div>
+        <button id="lightChip" class="light-chip"><svg class="icon"><use href="#i-lens"/></svg><span id="lightLabel">GENİŞ</span></button>
+        <div class="weather-chip" id="weatherChip"><svg class="icon"><use href="#i-sunset"/></svg><span id="weatherLabel">Sıcak Gün Batımı</span></div>
+        <div class="storm-meter" id="stormMeter"><div class="storm-top"><span>FIRTINA</span><b id="stormPct">%0</b></div><div class="storm-track"><i id="stormBar"></i></div><div class="storm-time" id="stormTime">25 sn</div></div>
+        <div id="requestChip" class="request-chip"><span id="requestName">Posta Balonu</span><span id="requestDetail">0/2</span><span><i id="requestBar"></i></span></div>
+        <div id="dailyChip" class="daily-chip"><span id="dailyDetail">0/3</span><span><i id="dailyBar"></i></span></div>
       </div>
 
       <div id="floaters" aria-hidden="true"></div>
@@ -300,15 +269,52 @@
       <b id="shieldLabel">KALKAN</b>
     </button>
 
+    <!-- ============ yükleme ============ -->
+    <div id="loading" class="overlay loading-screen">
+      <div class="loading-mark">
+        <svg class="loading-star"><use href="#i-star"/></svg>
+        <div class="loading-rings"></div>
+      </div>
+      <h1 class="game-logo small"><span>GÖKYÜZÜ</span><span>FENERİ</span></h1>
+      <div class="loading-bar"><i id="loadingBar"></i></div>
+      <p class="loading-text" id="loadingText">Bulutlar toplanıyor…</p>
+    </div>
+
+    <!-- ============ ana menü ============ -->
+    <div id="title" class="overlay title-screen hidden">
+      <div class="title-main">
+        <h1 class="game-logo"><span>GÖKYÜZÜ</span><span>FENERİ</span></h1>
+        <button id="startBtn" class="btn-primary title-play">
+          <span id="startBtnLabel">OYNA</span>
+          <svg class="icon"><use href="#i-star"/></svg>
+        </button>
+        <span id="resumeNote" class="hidden"></span>
+      </div>
+    </div>
+
+    <!-- ============ tycoon ============ -->
+    <div id="tycoonScreen" class="overlay app-screen tycoon-screen hidden">
     <!-- ============ alt geliştirme paneli ============ -->
-    <section id="sheet" class="sheet" aria-label="Feneri geliştir">
+    <section id="sheet" class="sheet" aria-label="Ada gelişimi">
       <button class="sheet-handle" id="sheetToggle" aria-expanded="true">
         <span class="handle-line"></span>
-        <span class="handle-title">FENERİ GELİŞTİR</span>
+        <span class="handle-title">ADA GELİŞİMİ</span>
         <span class="handle-line"></span>
         <svg class="icon chev"><use href="#i-chevron"/></svg>
       </button>
       <div class="sheet-body">
+        <div class="tycoon-links">
+          <button id="howtoBtn" class="tycoon-link"><svg class="icon"><use href="#i-info"/></svg> Nasıl oynanır?</button>
+          <span class="tycoon-dot"></span>
+          <button id="workshopBtnTitle" class="tycoon-link"><svg class="icon"><use href="#i-star"/></svg> Yıldız Atölyesi</button>
+        </div>
+        <div class="tycoon-collect">
+          <div class="tycoon-collect-copy">
+            <span>Rüzgâr Gülü biriktirdi</span>
+            <b><svg class="icon"><use href="#i-coin"/></svg><span id="idleGold">0</span></b>
+          </div>
+          <button id="collectBtn" class="collect-btn">TOPLA</button>
+        </div>
         <div class="cards" id="upgradeCards">
           <article class="station-card" data-station="wind">
             <div class="station-icon wind"><svg class="icon"><use href="#i-wind"/></svg></div>
@@ -340,58 +346,39 @@
             <button class="upgrade-btn" id="fuelBtn">YÜKSELT</button>
           </article>
 
-          <article class="station-card" data-station="tower">
-            <div class="station-icon tower"><svg class="icon"><use href="#i-shield"/></svg></div>
-            <div class="station-info">
-              <h2>Kule Zırhı</h2>
-              <p class="station-sub" id="towerSub">Sv 0 · fener canı 100</p>
-              <p class="station-cost"><svg class="icon"><use href="#i-coin"/></svg><span id="towerCost">420</span></p>
-            </div>
-            <button class="upgrade-btn" id="towerBtn">YÜKSELT</button>
-          </article>
         </div>
       </div>
     </section>
-
-    <!-- ============ yükleme ============ -->
-    <div id="loading" class="overlay loading-screen">
-      <div class="loading-mark">
-        <svg class="loading-star"><use href="#i-star"/></svg>
-        <div class="loading-rings"></div>
-      </div>
-      <h1 class="game-logo small"><span>GÖKYÜZÜ</span><span>FENERİ</span></h1>
-      <div class="loading-bar"><i id="loadingBar"></i></div>
-      <p class="loading-text" id="loadingText">Bulutlar toplanıyor…</p>
     </div>
 
-    <!-- ============ ana ekran ============ -->
-    <div id="title" class="overlay title-screen hidden">
-      <div class="title-top">
-        <span class="title-kicker">BİR GÖKYÜZÜ TYCOON'U</span>
+    <!-- ============ fenerler ============ -->
+    <div id="lighthousesScreen" class="overlay app-screen lh-screen hidden">
+      <div class="lh-caption">
+        <span class="lh-caption-kicker">SEÇİLİ FENER</span>
+        <b id="lhCaption">Güneş Feneri</b>
       </div>
-      <div class="title-main">
-        <div class="title-crest">
-          <svg class="crest-star"><use href="#i-star"/></svg>
-          <span class="crest-line"></span>
+      <section class="lh-panel" aria-label="Fener seçimi ve geliştirme">
+        <div class="lh-stats" id="lhStats"></div>
+        <p class="lh-desc" id="lhDesc">Dengeli hasar, geniş altın hüzme.</p>
+        <div class="lh-strip" id="lhList" aria-label="On fener"></div>
+        <div class="lh-actions">
+          <button id="lhEquip" class="btn-primary">KUŞAN</button>
+          <button id="lhUpgrade" class="btn-secondary">GELİŞTİR</button>
         </div>
-        <h1 class="game-logo"><span>GÖKYÜZÜ</span><span>FENERİ</span></h1>
-        <p class="title-sub">Bulutların üstünde küçük bir ada, karanlıkta yol bulan bir fener. Hava gemilerini ışığınla selamla.</p>
-        <button id="startBtn" class="btn-primary">
-          <span id="startBtnLabel">OYNA</span>
-          <svg class="icon"><use href="#i-star"/></svg>
-        </button>
-        <p class="resume-note" id="resumeNote">Bölüm 1 · yeni bir yolculuk</p>
-        <div class="title-links">
-          <button id="howtoBtn" class="link-btn"><svg class="icon"><use href="#i-info"/></svg> Nasıl Oynanır?</button>
-          <span class="dot-sep"></span>
-          <button id="workshopBtnTitle" class="link-btn"><svg class="icon"><use href="#i-star"/></svg> Yıldız Atölyesi</button>
-        </div>
-      </div>
-      <div class="title-bottom">
-        <span>TEK ELLE · DİKEY · SESLİ</span>
-      </div>
+      </section>
     </div>
 
+    <!-- ============ bölümler ============ -->
+    <div id="levelsScreen" class="overlay app-screen levels-screen hidden">
+      <div class="levels-scroll" id="levelsScroll">
+        <div class="chapter-head">
+          <span id="chapterKicker">BÖLÜM 1–10</span>
+          <b id="chapterTitle">SICAK GÜN BATIMI</b>
+        </div>
+        <div class="level-path" id="levelPath"></div>
+      </div>
+      <button id="levelsPlayBtn" class="btn-primary route-play">BÖLÜM 1 · OYNA</button>
+    </div>
     <!-- ============ nasıl oynanır ============ -->
     <div id="howto" class="overlay modal-screen hidden">
       <div class="modal howto-modal">
@@ -401,15 +388,12 @@
         <ul class="howto-list">
           <li><span class="howto-icon"><svg class="icon"><use href="#i-hand"/></svg></span><div><b>Parmağını sürükle</b><p>Altın ışık hüzmesini döndür. Kamera değil, yalnızca fenerin ışığı hareket eder.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-ship"/></svg></span><div><b>Halkayı doldur</b><p>Işığı bir gemide tut; şarj halkası dolunca gemi altın ve yıldız bırakıp iskeleye döner.</p></div></li>
-          <li><span class="howto-icon"><svg class="icon"><use href="#i-wind"/></svg></span><div><b>İstasyonları yükselt</b><p>Rüzgar Gülü gelir üretir, Kristal Ayna yan ışın açar, Yakıt Deposu ışığı güçlendirir, Kule Zırhı feneri dayanıklı kılar.</p></div></li>
-          <li><span class="howto-icon"><svg class="icon"><use href="#i-bolt"/></svg></span><div><b>Seriyi koru</b><p>Art arda teslimat altınını çoğaltır. Kaçan gemi ya da süresi dolan acil kargo seriyi bozar.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-wind"/></svg></span><div><b>Tycoon'da adanı büyüt</b><p>Rüzgar Gülü boşta altın biriktirir, Kristal Ayna yan ışın açar, Yakıt Deposu fenerin canını ve ışığını güçlendirir.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-star"/></svg></span><div><b>Fenerlerini topla</b><p>10 efsane fenerin her biri farklı hasar, kritik şans, ışın genişliği ve şarj hızı taşır. Altınla 20. seviyeye geliştir; her 5. seviye yıldız taşı ister.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-ship"/></svg></span><div><b>Bölüm rotasını izle</b><p>Bölümler ekranında gökyüzü rotasını ve sıradaki gemi türlerini gör. Her 10. bölümde fırtına patronu bekler; her 5 bölümde 3 karttan birini seç.</p></div></li>
           <li><span class="howto-icon"><svg class="icon"><use href="#i-bolt"/></svg></span><div><b>Fener sinyali</b><p>Sol alttaki düğme 4 saniye boyunca şarjı hızlandırır. 18 saniyede bir kullanılabilir.</p></div></li>
-          <li><span class="howto-icon"><svg class="icon"><use href="#i-ship"/></svg></span><div><b>Liman talebini tamamla</b><p>Üstteki talepte istenen gemiyi teslim et; ekstra altın ve yıldız taşı kazan. Günlük liman sözleşmesi her gün 3 teslimat ister ve kalıcı yıldız verir.</p></div></li>
-          <li><span class="howto-icon"><svg class="icon"><use href="#i-lens"/></svg></span><div><b>Işık modunu seç</b><p>Geniş mod kolay nişan alır; Odak modu dar hüzmede daha hızlı şarj eder ve daha fazla altın verir.</p></div></li>
-          <li><span class="howto-icon"><svg class="icon"><use href="#i-shield"/></svg></span><div><b>Feneri savun</b><p>4. bölümden itibaren akıncılar fenere dalar. Işığı üzerlerinde tutup düşür; kule canı azalırsa altınla onar. Fener hasar aldıkça ışığı zayıflar.</p></div></li>
-          <li><span class="howto-icon"><svg class="icon"><use href="#i-shield"/></svg></span><div><b>Acil kalkan</b><p>4. bölümden sonra açılan kalkan 6 saniye boyunca akıncı hasarını keser. 32 saniye bekleme süresi vardır.</p></div></li>
-          <li><span class="howto-icon"><svg class="icon"><use href="#i-bolt"/></svg></span><div><b>Kaçak kuryeyi yakala</b><p>Altın halkalı kurye hızlı geçer; yakalarsan büyük altın ve 2 yıldız, kaçarsa serin bozulur.</p></div></li>
-          <li><span class="howto-icon"><svg class="icon"><use href="#i-storm"/></svg></span><div><b>Fırtınaya hazır ol</b><p>Her 10. bölümde 25 saniyelik şimşek fırtınası başlar. Işığı kesintisiz tut, yıldız taşlarını topla. Amiral Akıncı'nın kalkanını kırmadan gövdesine işleyemezsin; şimşek çaktığında mercek bir an sersemler.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-shield"/></svg></span><div><b>Feneri savun</b><p>4. bölümden itibaren akıncılar fenere dalar. Işığı üzerlerinde tutup düşür; can azalırsa üstteki altın düğmesiyle onar. Acil kalkan 6 saniye boyunca hasarı keser.</p></div></li>
+          <li><span class="howto-icon"><svg class="icon"><use href="#i-storm"/></svg></span><div><b>Fırtınaya hazır ol</b><p>Her 10. bölümde 25 saniyelik şimşek fırtınası başlar. Amiral Akıncı'nın kalkanını kırmadan gövdesine işleyemezsin; şimşek çaktığında mercek bir an sersemler.</p></div></li>
         </ul>
         <button id="howtoStart" class="btn-primary">ANLADIM</button>
       </div>
@@ -475,10 +459,25 @@
         <div class="defeat-stats">
           <div><span>Bölüm</span><b id="defeatLevel">4</b></div>
           <div><span>Altın</span><b id="defeatCoins">0</b></div>
-          <div><span>Kule</span><b id="defeatTower">0</b></div>
+          <div><span>Yakıt</span><b id="defeatTower">0</b></div>
         </div>
         <button id="defeatRetry" class="btn-primary">YENİDEN DENE</button>
         <button id="defeatTitleBtn" class="btn-secondary">ANA EKRAN</button>
+      </div>
+    </div>
+
+    <!-- ============ ayarlar ============ -->
+    <div id="settingsOverlay" class="overlay modal-screen hidden">
+      <div class="modal settings-modal">
+        <button class="close-btn" id="closeSettings" aria-label="Kapat"><svg class="icon"><use href="#i-close"/></svg></button>
+        <h2 class="modal-title">AYARLAR</h2>
+        <p class="modal-sub">Ses, grafik ve yolculuk ayarları.</p>
+        <div class="settings-actions">
+          <button id="setSoundBtn" class="btn-ghost"><svg class="icon"><use href="#i-sound"/></svg> <span id="setSoundLabel">Ses: Açık</span></button>
+          <button id="setQualityBtn" class="btn-ghost"><span id="setQualityLabel">Grafik: Yüksek</span></button>
+          <button id="setResetBtn" class="btn-danger-ghost">Yolculuğu sıfırla</button>
+        </div>
+        <p class="pause-note">İlerlemen bu cihazda otomatik kaydedilir.</p>
       </div>
     </div>
 
@@ -504,6 +503,41 @@
         <p class="pause-note">İlerlemen bu cihazda otomatik kaydedilir.</p>
       </div>
     </div>
+
+
+    <!-- ============ uygulama üst şeridi ve alt sekmeler ============ -->
+    <div id="screenTop" class="screen-top hidden">
+      <div class="screen-wallet">
+        <button class="wallet-pill" id="coinPill" aria-label="Altınlarım">
+          <svg class="icon coin-icon"><use href="#i-coin"/></svg>
+          <span id="coinValue">0</span>
+        </button>
+        <button class="wallet-pill star-pill" id="starPill" aria-label="Yıldız taşlarım">
+          <svg class="icon star-icon"><use href="#i-star"/></svg>
+          <span id="starValue">0</span>
+        </button>
+      </div>
+      <div class="screen-heading" id="screenHeading">
+        <b id="screenTitle">GÖKYÜZÜ FENERİ</b>
+        <span id="screenSub">Bulutların üstünde bir yuva</span>
+      </div>
+      <button id="settingsBtn" class="screen-gear" aria-label="Ayarlar"><svg class="icon"><use href="#i-gear"/></svg></button>
+    </div>
+
+    <nav id="bottomNav" class="bottom-nav hidden" aria-label="Ana sekmeler">
+      <button data-screen="menu" class="active" aria-label="Ana Menü">
+        <svg class="icon"><use href="#i-home"/></svg><span>Ana Menü</span>
+      </button>
+      <button data-screen="tycoon" aria-label="Tycoon">
+        <svg class="icon"><use href="#i-gear"/></svg><span>Tycoon</span>
+      </button>
+      <button data-screen="lighthouses" aria-label="Fenerler">
+        <svg class="icon"><use href="#i-lighthouse"/></svg><span>Fenerler</span>
+      </button>
+      <button data-screen="levels" aria-label="Bölümler">
+        <svg class="icon"><use href="#i-map"/></svg><span>Bölümler</span>
+      </button>
+    </nav>
 
     <div id="toasts" aria-live="polite"></div>
     <div id="cameraToast" class="camera-toast"></div>

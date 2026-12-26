@@ -65,6 +65,7 @@ export class PlaySession {
     this.required = 0;
     this.spawnTimer = 1;
     this.passiveAcc = 0;
+    this.hitTick = 0;
     this.hudAcc = 0;
     this.stormStarted = false;
     this.stormTime = 0;
@@ -648,6 +649,8 @@ export class PlaySession {
     if (!this.active || !this.stormStarted) return;
     this.lensStun = 1.15;
     this.cb.onLensStun?.(true);
+    // 10. bölüm fırtınası: yıldırım fenere de çarpar
+    this.takeLighthouseDamage(4 + (this.level || 1) * 0.45, { type: "lightning" });
   }
 
   _updateCharging(dt) {
@@ -658,6 +661,9 @@ export class PlaySession {
     const ships = this.world.fleet.ships;
     const light = this._lightFactor();
     const stunMul = this.lensStun > 0 ? 0.42 : 1;
+    const lanternCfg = mods.lantern?.cfg || null;
+    const element = lanternCfg?.element || "solar";
+    this.hitTick = Math.max(0, this.hitTick - dt);
 
     // akıncılar ışığın içinde kalırsa yanar
     this.raiderHitAcc -= dt;
@@ -665,7 +671,7 @@ export class PlaySession {
       const raider = this.world.raiders?.hitTest(origin, dir, 30);
       if (raider) {
         this.raiderHitAcc = 0.1;
-        const dmg = 5.2 * this.mods.beamPower * light.power * (this.signalTime > 0 ? 1.4 : 1) * stunMul;
+        const dmg = 5.2 * this.mods.beamPower * (this.mods.damage || 1) * light.power * (this.signalTime > 0 ? 1.4 : 1) * stunMul;
         const killed = this.world.raiders.damage(raider, dmg);
         this._center.copy(raider.group.position);
         this._center.y += 0.35;
@@ -702,6 +708,33 @@ export class PlaySession {
       }
     }
 
+    // hüzme vuruşları: hasar sayıları, kritikler ve fenerin özel etkisi
+    if (primary && this.hitTick <= 0) {
+      this.hitTick = 0.34;
+      const crit = Math.random() < (mods.crit || 0);
+      let dmg = 9 * (mods.damage || 1) * light.power * (this.signalTime > 0 ? 1.4 : 1) * (crit ? 2.6 : 1);
+      if (element === "amber") {
+        primary.heat = Math.min(5, (primary.heat || 0) + 0.18);
+        dmg *= 1 + primary.heat * 0.09;
+      }
+      if (element === "moon" && (primary.type === "galleon" || primary.type === "whale")) dmg *= 1.35;
+      if (element === "ice") this.world.fleet.applySlow?.(primary, 1.6, 0.75);
+      if (element === "wind") primary.group.position.x -= primary.dir * 0.16;
+      if (crit) {
+        primary.charge = Math.min(1, primary.charge + 0.028);
+        if (element === "dawn") {
+          for (const other of ships) {
+            if (other === primary || other.delivered || other.removed) continue;
+            if (other.group.position.distanceTo(primary.group.position) < 9) {
+              other.charge = Math.min(1, other.charge + 0.035);
+              this.world.fleet.setCharge(other, other.charge);
+            }
+          }
+        }
+      }
+      this.cb.onShipHit?.(primary, dmg, crit, element);
+    }
+
     let lit = false;
     const stormMul = this.stormStarted ? mods.stormFill : 1;
     const signalMul = this.signalTime > 0 ? 1.85 : 1;
@@ -729,6 +762,38 @@ export class PlaySession {
           ship.charge = Math.max(0, ship.charge - dt * 0.045);
           this.world.fleet.setCharge(ship, ship.charge);
         }
+        if (ship.heat) ship.heat = Math.max(0, ship.heat - dt * 0.35);
+      }
+    }
+
+    // Fırtına Bobini: yakındaki ikinci gemiye %50 yay
+    if (primary && element === "storm") {
+      let arc = null;
+      let bestArc = Infinity;
+      for (const ship of ships) {
+        if (ship === primary || ship.delivered || ship.removed) continue;
+        const d = ship.group.position.distanceTo(primary.group.position);
+        if (d < 10 && d < bestArc) { bestArc = d; arc = ship; }
+      }
+      if (arc) {
+        arc.charge = Math.min(1, arc.charge + rateFor(arc) * dt * 0.5);
+        arc.litTimer = 0.15;
+        this.world.fleet.setCharge(arc, arc.charge);
+        if (arc.charge >= 1) this._deliver(arc);
+      }
+    }
+
+    // Kuzey Işığı: hüzmedeki üç gemiye bölünür
+    if (primary && element === "aurora") {
+      let split = 0;
+      for (const ship of ships) {
+        if (ship === primary || ship.delivered || ship.removed || !ship.inBeam) continue;
+        if (split >= 2) break;
+        ship.charge = Math.min(1, ship.charge + rateFor(ship) * dt * 0.55);
+        ship.litTimer = 0.15;
+        this.world.fleet.setCharge(ship, ship.charge);
+        if (ship.charge >= 1) this._deliver(ship);
+        split++;
       }
     }
 

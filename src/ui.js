@@ -1,9 +1,14 @@
 import { clamp, formatNumber, formatOne, setText } from "./core/utils.js";
 import {
   STATIONS, STATION_KEYS, META, META_KEYS, POWERS, LIGHT_MODES,
-  stationCost, metaCost, computeMods,
+  stationCost, metaCost, computeMods, levelInfo,
 } from "./game/content.js";
 import { SHIP_INFO, SHIP_ORDER } from "./world/ships.js";
+import {
+  LIGHTHOUSES, LANTERN_BY_ID, DEFAULT_LANTERN, LANTERN_MAX_LEVEL,
+  lanternStats, lanternLevel, lanternUnlocked, equippedLantern,
+  lanternUpgradeCost,
+} from "./game/lighthouses.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -31,6 +36,12 @@ export class UI {
       "lensStun", "hullLine", "hullBar", "hullText",
       "repairBtn", "repairCost", "dangerVignette", "defeatOverlay", "defeatLevel",
       "defeatCoins", "defeatTower", "defeatRetry", "defeatTitleBtn",
+      "screenTop", "screenHeading", "screenTitle", "screenSub", "bottomNav",
+      "tycoonScreen", "lighthousesScreen", "levelsScreen", "battleLevel",
+      "idleGold", "collectBtn", "lhCaption", "lhStats", "lhDesc", "lhList",
+      "lhEquip", "lhUpgrade", "levelPath", "levelsPlayBtn", "levelsScroll",
+      "chapterKicker", "chapterTitle", "damageLayer", "shieldFlash",
+      "settingsBtn", "settingsOverlay", "closeSettings", "setSoundBtn", "setSoundLabel", "setQualityBtn", "setQualityLabel", "setResetBtn",
     ];
     for (const id of ids) this.el[id] = $(id);
     this.stationEls = {};
@@ -47,6 +58,200 @@ export class UI {
     this.lastStarsShown = -1;
     this.lastCombo = 0;
     this._cameraToastTimer = 0;
+    this._titleTimer = 0;
+  }
+
+  /* ---------------- ekran kabuğu ---------------- */
+  showScreen(name) {
+    const screens = { menu: this.el.title, tycoon: this.el.tycoonScreen, lighthouses: this.el.lighthousesScreen, levels: this.el.levelsScreen };
+    for (const [key, el] of Object.entries(screens)) {
+      if (!el) continue;
+      if (key === name) {
+        el.classList.remove("hidden");
+        if (key === "menu") el.classList.remove("done");
+      } else {
+        el.classList.add("hidden");
+      }
+    }
+    this.el.screenTop?.classList.remove("hidden");
+    this.el.bottomNav?.classList.remove("hidden");
+    this.el.hud?.classList.add("hidden");
+    this.el.signalBtn?.classList.add("hidden");
+    this.el.shieldBtn?.classList.add("hidden");
+    for (const btn of this.el.bottomNav?.querySelectorAll("[data-screen]") || []) {
+      btn.classList.toggle("active", btn.dataset.screen === name);
+    }
+    const heading = this.el.screenHeading;
+    if (heading) heading.classList.toggle("hidden", name === "menu");
+    this.el.screenTitle?.closest(".screen-heading")?.classList.toggle("menu", name === "menu");
+  }
+
+  hideScreens() {
+    for (const el of [this.el.title, this.el.tycoonScreen, this.el.lighthousesScreen, this.el.levelsScreen]) {
+      el?.classList.add("hidden");
+    }
+    this.el.screenTop?.classList.add("hidden");
+    this.el.bottomNav?.classList.add("hidden");
+  }
+
+  setScreenHeading(title, sub = "") {
+    setText(this.el.screenTitle, title);
+    setText(this.el.screenSub, sub);
+    this.el.screenHeading?.classList.remove("hidden");
+  }
+
+  setActiveTab(name) {
+    for (const btn of this.el.bottomNav?.querySelectorAll("[data-screen]") || []) {
+      btn.classList.toggle("active", btn.dataset.screen === name);
+    }
+  }
+
+  /* ---------------- fenerler ekranı ---------------- */
+  renderLighthouses(state, selectedId = DEFAULT_LANTERN) {
+    const selected = LANTERN_BY_ID[selectedId] || LANTERN_BY_ID[DEFAULT_LANTERN];
+    const unlocked = lanternUnlocked(state, selected.id);
+    const level = lanternLevel(state, selected.id);
+    const stats = lanternStats(state, selected.id);
+    const equipped = equippedLantern(state);
+    setText(this.el.lhCaption, `${selected.name} · Sv ${level}/${LANTERN_MAX_LEVEL}`);
+    setText(this.el.lhDesc, selected.desc);
+
+    const tiles = [
+      { icon: "bolt", label: "Hasar", value: `×${stats.damage.toFixed(2)}` },
+      { icon: "star", label: "Kritik Şans", value: `%${Math.round(stats.crit * 100)}` },
+      { icon: "lens", label: "Işın Genişliği", value: `×${stats.width.toFixed(2)}` },
+      { icon: "magnet", label: "Şarj Hızı", value: `×${stats.charge.toFixed(2)}` },
+    ];
+    this.el.lhStats.innerHTML = tiles.map((t) => `
+      <div class="lh-stat"><svg class="icon"><use href="#i-${t.icon}"/></svg><span>${t.label}</span><b>${t.value}</b></div>
+    `).join("");
+
+    let html = "";
+    for (const cfg of LIGHTHOUSES) {
+      const isUnlocked = lanternUnlocked(state, cfg.id);
+      const isSelected = cfg.id === selected.id;
+      const isEquipped = cfg.id === equipped;
+      const lv = lanternLevel(state, cfg.id);
+      const color = "#" + cfg.glow.toString(16).padStart(6, "0");
+      const lock = isUnlocked ? "" : `<span class="lh-lock"><svg class="icon"><use href="#i-lock"/></svg>${formatNumber(cfg.starCost)}</span>`;
+      html += `
+        <button class="lh-card ${isSelected ? "selected" : ""} ${isUnlocked ? "" : "locked"} ${isEquipped ? "equipped" : ""}" data-lh="${cfg.id}" style="--lh:${color}" aria-label="${cfg.name} · Sv ${lv}${isUnlocked ? "" : " · kilitli"}">
+          <span class="lh-card-orb"><i></i></span>
+          <b>${cfg.short}</b>
+          <span class="lh-card-lv">${isUnlocked ? `Sv ${lv}` : "Kilitli"}</span>
+          ${lock}
+          ${isEquipped ? '<span class="lh-equipped-dot" aria-label="Kuşanıldı"></span>' : ""}
+        </button>`;
+    }
+    this.el.lhList.innerHTML = html;
+
+    const equip = this.el.lhEquip;
+    if (equip) {
+      equip.classList.remove("locked", "poor");
+      if (!unlocked) {
+        const poor = state.stars < selected.starCost;
+        setText(equip, `${formatNumber(selected.starCost)} ★ · AÇ`);
+        equip.disabled = poor;
+        equip.classList.toggle("poor", poor);
+      } else if (equipped === selected.id) {
+        setText(equip, "KUŞANILDI");
+        equip.disabled = true;
+      } else {
+        setText(equip, "KUŞAN");
+        equip.disabled = false;
+      }
+    }
+
+    const upgrade = this.el.lhUpgrade;
+    if (upgrade) {
+      upgrade.classList.remove("poor");
+      if (!unlocked) {
+        setText(upgrade, "ÖNCE FENERİ AÇ");
+        upgrade.disabled = true;
+      } else if (level >= LANTERN_MAX_LEVEL) {
+        setText(upgrade, "TAM SEVİYE");
+        upgrade.disabled = true;
+      } else {
+        const cost = lanternUpgradeCost(selected.id, level);
+        const starPart = cost.stars > 0 ? ` + ${cost.stars} ★` : "";
+        setText(upgrade, `GELİŞTİR · ${formatNumber(cost.coins)}${starPart}`);
+        const poor = state.coins < cost.coins || state.stars < cost.stars;
+        upgrade.disabled = poor;
+        upgrade.classList.toggle("poor", poor);
+      }
+    }
+    this.setCoins(state.coins);
+    this.setStars(state.stars);
+  }
+
+  /* ---------------- bölümler ekranı ---------------- */
+  renderLevels(state) {
+    const current = Math.max(1, Math.floor(state.level || 1));
+    const sectionStart = Math.max(1, Math.floor((current - 1) / 10) * 10 + 1);
+    const section = levelInfo(sectionStart);
+    const weatherNames = {
+      sunset: "SICAK GÜN BATIMI",
+      twilight: "BAKIR ALACAKARANLIK",
+      aurora: "KUZEY IŞIKLARI",
+      storm: "KARA FIRTINA",
+    };
+    setText(this.el.chapterKicker, `BÖLÜM ${sectionStart}–${sectionStart + 9}`);
+    setText(this.el.chapterTitle, weatherNames[section.weather] || "BULUT ROTASI");
+
+    let html = "";
+    for (let level = sectionStart; level < sectionStart + 10; level++) {
+      const info = levelInfo(level);
+      const done = level < current;
+      const isCurrent = level === current;
+      const locked = level > current;
+      const ship = level <= SHIP_ORDER.length ? SHIP_INFO[SHIP_ORDER[level - 1]] : null;
+      const cls = ["route-node", done ? "done" : "", isCurrent ? "current" : "", locked ? "locked" : "", info.isStorm ? "storm" : ""].join(" ");
+      const badge = ship && !info.isStorm ? `<span class="route-ship">${ship.name}</span>` : "";
+      const icon = info.isStorm ? "storm" : done ? "star" : isCurrent ? "lens" : "lock";
+      html += `
+        <button class="${cls}" data-level="${level}" ${locked ? "disabled" : ""} style="--i:${level - sectionStart}">
+          <span class="route-spine" aria-hidden="true"><i></i></span>
+          <span class="route-card">
+            <span class="route-num"><svg class="icon"><use href="#i-${icon}"/></svg><b>${level}</b></span>
+            <span class="route-copy">
+              <b>${info.isStorm ? "KARA FIRTINA" : info.name.toLocaleUpperCase("tr-TR")}</b>
+              <span>${info.isStorm ? "Şimşek fırtınası · Amiral Akıncı" : `${info.required} teslimat${ship ? ` · yeni gemi` : ""}`}</span>
+              ${badge}
+            </span>
+            ${done ? '<span class="route-check">✓</span>' : ""}
+          </span>
+        </button>`;
+    }
+    this.el.levelPath.innerHTML = html;
+    const nextInfo = levelInfo(current);
+    setText(this.el.levelsPlayBtn, `BÖLÜM ${current} · ${nextInfo.isStorm ? "FIRTINAYA GİR" : "OYNA"}`);
+  }
+
+  setIdleGold(value) {
+    setText(this.el.idleGold, formatNumber(Math.floor(value || 0)));
+  }
+
+  /* ---------------- hasar sayıları / kalkan parlaması ---------------- */
+  damageFloat(screen, text, kind = "normal", label = "") {
+    const layer = this.el.damageLayer;
+    if (!layer || !screen) return;
+    const div = document.createElement("div");
+    div.className = `dmg dmg-${kind}`;
+    div.style.left = `${screen.x}px`;
+    div.style.top = `${screen.y}px`;
+    div.innerHTML = label ? `<small>${label}</small><b>${text}</b>` : `<b>${text}</b>`;
+    layer.appendChild(div);
+    while (layer.children.length > 26) layer.firstChild.remove();
+    setTimeout(() => div.remove(), 1150);
+  }
+
+  flashShield() {
+    const el = this.el.shieldFlash;
+    if (!el) return;
+    el.classList.remove("on");
+    void el.offsetWidth;
+    el.classList.add("on");
+    setTimeout(() => el.classList.remove("on"), 520);
   }
 
   /* ---------------- yükleme ---------------- */
@@ -62,29 +267,27 @@ export class UI {
   }
 
   /* ---------------- başlık ---------------- */
-  showTitle(state, info) {
+  showTitle() {
+    clearTimeout(this._titleTimer);
     this.el.title.classList.remove("hidden", "done");
-    const lbl = state.level > 1 ? "DEVAM ET" : "OYNA";
-    setText(this.el.startBtnLabel, lbl);
-    const suffix = state.level > 1
-      ? `Kaldığın yer: Bölüm ${state.level} · ${info.name}`
-      : "Bölüm 1 · yeni bir yolculuk";
-    setText(this.el.resumeNote, suffix);
+    setText(this.el.startBtnLabel, "OYNA");
   }
 
   hideTitle() {
     this.el.title.classList.add("done");
-    setTimeout(() => this.el.title.classList.add("hidden"), 520);
+    clearTimeout(this._titleTimer);
+    this._titleTimer = setTimeout(() => this.el.title.classList.add("hidden"), 520);
   }
 
   showHUD() {
+    this.hideScreens();
     this.el.hud.classList.remove("hidden");
-    this.el.sheet.classList.remove("hidden");
+    this.el.bottomNav?.classList.add("hidden");
+    this.el.screenTop?.classList.add("hidden");
   }
 
   hideHUD() {
     this.el.hud.classList.add("hidden");
-    this.el.sheet.classList.add("hidden");
   }
 
   /* ---------------- HUD ---------------- */
@@ -104,6 +307,7 @@ export class UI {
 
   setLevel(info) {
     setText(this.el.levelTitle, info.title);
+    setText(this.el.battleLevel, info.level);
     this.setProgress(0, info.required);
     this.setStormMode(info.isStorm);
     if (info.isStorm) {
@@ -286,10 +490,29 @@ export class UI {
     this.el.soundBtn.setAttribute("aria-label", muted ? "Sesi aç" : "Sesi kapat");
     const pauseUse = this.el.pauseSoundBtn.querySelector("use");
     if (pauseUse) pauseUse.setAttribute("href", muted ? "#i-muted" : "#i-sound");
+    if (this.el.setSoundBtn) {
+      const use2 = this.el.setSoundBtn.querySelector("use");
+      if (use2) use2.setAttribute("href", muted ? "#i-muted" : "#i-sound");
+      setText(this.el.setSoundLabel, muted ? "Ses: Kapalı" : "Ses: Açık");
+    }
   }
 
   setQualityLabel(q) {
-    setText(this.el.qualityBtn, `Grafik: ${q === "high" ? "Yüksek" : "Dengeli"}`);
+    const label = `Grafik: ${q === "high" ? "Yüksek" : "Dengeli"}`;
+    setText(this.el.qualityBtn, label);
+    if (this.el.setQualityLabel) setText(this.el.setQualityLabel, label);
+  }
+
+  showSettings(state) {
+    this.setMuted(state.muted);
+    this.setQualityLabel(state.quality);
+    this.el.screenTop?.classList.add("hidden");
+    this.el.bottomNav?.classList.add("hidden");
+    this.el.settingsOverlay?.classList.remove("hidden");
+  }
+
+  hideSettings() {
+    this.el.settingsOverlay?.classList.add("hidden");
   }
 
   setHint(visible) {
@@ -328,9 +551,9 @@ export class UI {
         sub = mods.mirrorRate > 0
           ? `Sv ${level} · yan ışın %${Math.round(mods.mirrorRate * 100)}`
           : "Sv 0 · kapalı";
-      } else if (key === "tower") {
+      } else if (key === "fuel") {
         sub = level > 0
-          ? `Sv ${level} · can ${mods.maxHp} · onarım -%${Math.round((1 - mods.repairMul) * 100)}`
+          ? `Sv ${level} · can ${mods.maxHp} · ışık +%${level * 10}`
           : "Sv 0 · fener canı 100";
       } else {
         sub = `Sv ${level} · güç +%${level * 10}`;
@@ -381,6 +604,8 @@ export class UI {
   }
 
   showWorkshop(state) {
+    this.el.bottomNav?.classList.add("hidden");
+    this.el.screenTop?.classList.add("hidden");
     this.renderMeta(state);
     this.renderCodex(state);
     this.el.workshop.classList.remove("hidden");
@@ -417,6 +642,8 @@ export class UI {
 
   /* ---------------- güç kartları ---------------- */
   showPowerCards(ids, level, onPick) {
+    this.el.bottomNav?.classList.add("hidden");
+    this.el.screenTop?.classList.add("hidden");
     setText(this.el.powerSub, `Bölüm ${level} tamamlandı. Fenerin için bir güç seç.`);
     let html = "";
     for (const id of ids) {
@@ -451,6 +678,8 @@ export class UI {
 
   /* ---------------- ödül ---------------- */
   showReward({ gold, stars, continuity, delivered }) {
+    this.el.bottomNav?.classList.add("hidden");
+    this.el.screenTop?.classList.add("hidden");
     setText(this.el.rewardGold, "+" + formatNumber(gold));
     setText(this.el.rewardStars, "+" + formatNumber(stars));
     setText(this.el.rewardLight, `%${Math.round(continuity * 100)}`);
@@ -501,6 +730,8 @@ export class UI {
 
   /* ---------------- fener söndü ---------------- */
   showDefeat({ level = 1, coins = 0, tower = 0 } = {}) {
+    this.el.bottomNav?.classList.add("hidden");
+    this.el.screenTop?.classList.add("hidden");
     setText(this.el.defeatLevel, level);
     setText(this.el.defeatCoins, formatNumber(coins));
     setText(this.el.defeatTower, tower > 0 ? `Sv ${tower}` : "Yok");
@@ -515,6 +746,8 @@ export class UI {
 
   /* ---------------- duraklat ---------------- */
   showPause(state, level) {
+    this.el.bottomNav?.classList.add("hidden");
+    this.el.screenTop?.classList.add("hidden");
     setText(this.el.pauseLevel, level);
     setText(this.el.pauseCoins, formatNumber(state.coins));
     setText(this.el.pauseStars, formatNumber(state.stars));
@@ -528,6 +761,8 @@ export class UI {
   }
 
   showHowto() {
+    this.el.bottomNav?.classList.add("hidden");
+    this.el.screenTop?.classList.add("hidden");
     this.el.howto.classList.remove("hidden");
   }
 

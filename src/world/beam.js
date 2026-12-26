@@ -330,6 +330,20 @@ export class BeaconBeam {
     this.signal = Boolean(on);
   }
 
+  setColors(color, core = 0xfff6d9, glow = color) {
+    const base = new THREE.Color(color);
+    const coreCol = new THREE.Color(core);
+    const glowCol = new THREE.Color(glow);
+    for (const layer of this.layers) {
+      layer.mat.uniforms.uColor.value.copy(layer.baseRadius < 2 ? coreCol : base);
+      layer.mat.uniforms.uCoreColor.value.copy(coreCol);
+    }
+    if (this.flare?.material?.color) this.flare.material.color.copy(glowCol);
+    for (const s of this.soft) s.mat.color.copy(glowCol);
+    if (this.dustMat) this.dustMat.uniforms.uColor.value.copy(coreCol);
+    if (this.spot) this.spot.color.copy(base);
+  }
+
   setPower(power, width) {
     this.power = power;
     this.width = width;

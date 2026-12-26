@@ -10,6 +10,11 @@ import {
   stationCost, metaCost, rollPowers, computeMods,
 } from "./game/content.js";
 import { SHIP_INFO, SHIP_ORDER } from "./world/ships.js";
+import {
+  LANTERN_BY_ID, DEFAULT_LANTERN, LANTERN_MAX_LEVEL,
+  equippedLantern, isLanternId, lanternLevel,
+  lanternUpgradeCost, ensureLanternState,
+} from "./game/lighthouses.js";
 import { clamp, formatNumber, rand } from "./core/utils.js";
 
 const THEME_META = {
@@ -56,10 +61,69 @@ export class Game {
     this.demoTimer = 0;
     this.missedShips = 0;
     this.lastBeamAudio = -1;
+    this.appScreen = "menu";
+    this.selectedLantern = DEFAULT_LANTERN;
+    this.howtoReturn = "menu";
+    this.settingsReturn = "menu";
+    this.hitSfxAcc = 0;
+    this.idleAcc = 0;
+    ensureLanternState(this.state);
+    this.selectedLantern = equippedLantern(this.state);
+    this._applyOfflineIdle();
     this.mods = computeMods(this.state);
     this.info = levelInfo(this.state.level);
     this.ensureDaily();
     this._bindEvents();
+  }
+
+  /* ============================================================
+     Çevrimdışı / boşta altın
+     ============================================================ */
+  _applyOfflineIdle() {
+    ensureLanternState(this.state);
+    if (!this.state.idle) this.state.idle = { pending: 0, at: Date.now() };
+    const idle = this.state.idle;
+    const now = Date.now();
+    const at = Number(idle.at) || now;
+    const seconds = Math.max(0, Math.min(4 * 3600, (now - at) / 1000));
+    const rate = computeMods(this.state).passive * 0.5;
+    if (seconds > 15 && rate > 0) {
+      idle.pending = Math.min(2000000, (idle.pending || 0) + rate * seconds);
+    }
+    idle.at = now;
+    this.idleAcc = 0;
+  }
+
+  _accrueIdle(dt) {
+    if (!this.state.idle) this.state.idle = { pending: 0, at: Date.now() };
+    const idle = this.state.idle;
+    this.idleAcc += dt;
+    if (this.idleAcc < 0.5) return;
+    const step = this.idleAcc;
+    this.idleAcc = 0;
+    const rate = computeMods(this.state).passive * 0.5;
+    idle.pending = Math.min(2000000, (idle.pending || 0) + rate * step);
+    idle.at = Date.now();
+    if (this.appScreen === "tycoon") this.ui.setIdleGold(idle.pending);
+  }
+
+  collectIdle() {
+    const idle = this.state.idle;
+    const amount = Math.floor(idle?.pending || 0);
+    if (amount < 1) {
+      this.ui.toast("Rüzgâr Gülü henüz altın biriktirmedi", "warn");
+      this.audio.miss();
+      return;
+    }
+    idle.pending = 0;
+    idle.at = Date.now();
+    this.state.coins += amount;
+    this.state.totalGold += amount;
+    this.ui.setCoins(this.state.coins);
+    this.ui.setIdleGold(0);
+    this.ui.toast(`Rüzgâr Gülü · +${formatNumber(amount)} altın`, "good");
+    this.audio.bell();
+    saveState(this.state, true);
   }
 
   /* ============================================================
@@ -151,6 +215,7 @@ export class Game {
           onLighthouseDown: (payload) => this.onLighthouseDown(payload),
           onRaidAlert: () => this.onRaidAlert(),
           onRaiderHit: () => {},
+          onShipHit: (ship, damage, crit, element) => this.onShipHit(ship, damage, crit, element),
           onRaiderDown: (raider, reward) => this.onRaiderDown(raider, reward),
           onRepair: (info) => this.onRepair(info),
         },
@@ -197,9 +262,11 @@ export class Game {
      ============================================================ */
   showTitle() {
     this.mode = "title";
+    this.appScreen = "menu";
     this.ui.hideHUD();
-    this.ui.showTitle(this.state, this.info);
-    this.ui.setSheetCollapsed(false);
+    this.ui.showScreen("menu");
+    this.ui.showTitle();
+    this.ui.setActiveTab("menu");
     this.ui.updateUpgrades(this.state);
     this.ui.setCameraMode(this.state.camera);
     this.ui.setLightMode(this.state.lightMode);
@@ -212,12 +279,14 @@ export class Game {
     this.audio.setMusicMode("title");
     this.audio.setMuted(this.state.muted);
 
+    this.world.setShowcaseMode(false);
     this.world.setCameraMode(this.state.camera);
     this.world.setIdle(true);
     this.world.setStorm(false);
     this.world.applyTheme(this.info.weather, true);
     this.world.setStorm(false);
     this.world.fleet.clear();
+    this.world.raiders.clear();
     this.world.sparks.clear();
     this.world.steam.clear();
     this.world.beam.resetAim(true);
@@ -230,28 +299,161 @@ export class Game {
     this.play.deactivate();
     this.mods = computeMods(this.state);
     this.play.refreshMods();
+    this.refreshLanternLook();
+    this.selectedLantern = equippedLantern(this.state);
+    this.ui.renderLighthouses(this.state, this.selectedLantern);
+    this.ui.renderLevels(this.state);
+    this.ui.setIdleGold(this.state.idle?.pending || 0);
     this.demoTimer = 0;
-    this.spawnDemoShips();
   }
 
-  spawnDemoShips() {
-    const types = ["balloon", "zeppelin", "glass", "starship"];
-    while (this.world.fleet.ships.length < 3) {
-      const type = types[Math.floor(Math.random() * types.length)];
-      const band = this.world.getShipBand();
-      const dir = Math.random() < 0.5 ? 1 : -1;
-      const ship = this.world.fleet.spawn(type, {
-        x: dir > 0 ? -9 : 9,
-        y: rand(band.yMin, band.yMax),
-        z: rand(band.zMin, band.zMax),
-        dir,
-        speed: rand(0.7, 1.05),
-        level: this.state.level,
-      });
-      ship.ringMat.uniforms.uVisible.value = 0;
-      ship.halo.material.opacity = 0;
-      ship.demo = true;
+  openScreen(name) {
+    if (!["menu", "tycoon", "lighthouses", "levels"].includes(name)) return;
+    if (name === "menu") {
+      this.showTitle();
+      this.audio.click();
+      return;
     }
+    if (this.mode !== "title") return;
+    this.appScreen = name;
+    this.mode = "title";
+    this.ui.hideHUD();
+    this.ui.showScreen(name);
+    this.ui.setActiveTab(name);
+    this.world.fleet.clear();
+    this.world.raiders.clear();
+    this.world.sparks.clear();
+    this.world.steam.clear();
+    this.world.setStorm(false);
+    this.world.beam.resetAim(true);
+    this.play.reset();
+    this.play.deactivate();
+
+    if (name === "lighthouses") {
+      this.selectedLantern = isLanternId(this.selectedLantern) ? this.selectedLantern : equippedLantern(this.state);
+      this.world.setShowcaseMode(true, LANTERN_BY_ID[this.selectedLantern]);
+      this.ui.setScreenHeading("FENERLER", "On efsane · seviye 1–20");
+      this.ui.renderLighthouses(this.state, this.selectedLantern);
+      this.audio.setMusicMode("title");
+    } else if (name === "tycoon") {
+      this.world.setShowcaseMode(false);
+      this.world.setCameraMode("close");
+      this.world.setIdle(true);
+      this.ui.setScreenHeading("TYCOON", "Ada gelirleri ve binalar");
+      this.ui.updateUpgrades(this.state);
+      this.ui.setIdleGold(this.state.idle?.pending || 0);
+      this.audio.setMusicMode("title");
+    } else {
+      this.world.setShowcaseMode(false);
+      this.world.setCameraMode(this.state.camera);
+      this.world.setIdle(true);
+      this.ui.setScreenHeading("BÖLÜMLER", "Bulut rotası");
+      this.ui.renderLevels(this.state);
+      this.audio.setMusicMode("title");
+    }
+    this.ui.setCoins(this.state.coins);
+    this.ui.setStars(this.state.stars);
+    this.audio.click();
+  }
+
+  playFromScreen(level = this.state.level) {
+    if (this.mode !== "title") return;
+    this.pendingStart = false;
+    this.ui.hideScreens();
+    this.ui.showHUD();
+    this.audio.unlock();
+    this.audio.init();
+    this.audio.setMuted(this.state.muted);
+    this.mode = "playing";
+    this.startLevel(Math.max(1, Math.floor(level || 1)));
+  }
+
+  /* ============================================================
+     RPG fenerleri
+     ============================================================ */
+  refreshLanternLook() {
+    const cfg = LANTERN_BY_ID[equippedLantern(this.state)] || LANTERN_BY_ID[DEFAULT_LANTERN];
+    if (this.world) {
+      this.world.setBeamTint(cfg);
+      this.world.setShowcaseLantern(cfg);
+    }
+    return cfg;
+  }
+
+  selectLantern(id) {
+    if (!isLanternId(id)) return;
+    this.selectedLantern = id;
+    this.ui.renderLighthouses(this.state, id);
+    if (this.world) this.world.setShowcaseLantern(LANTERN_BY_ID[id]);
+  }
+
+  unlockLantern(id) {
+    const cfg = LANTERN_BY_ID[id];
+    ensureLanternState(this.state);
+    if (!cfg || !this.state.lanterns) return;
+    if (this.state.lanterns.unlocked.includes(id)) return;
+    if (this.state.stars < cfg.starCost) {
+      this.ui.toast(`Yıldız taşı yetersiz · ${formatNumber(cfg.starCost)} gerekiyor`, "bad");
+      this.audio.miss();
+      return;
+    }
+    this.state.stars -= cfg.starCost;
+    this.state.lanterns.unlocked.push(id);
+    this.state.lanterns.levels[id] = Math.max(1, this.state.lanterns.levels[id] || 1);
+    this.state.lanterns.equipped = id;
+    this.selectedLantern = id;
+    this.refreshMods();
+    this.refreshLanternLook();
+    this.ui.setStars(this.state.stars);
+    this.ui.renderLighthouses(this.state, id);
+    this.ui.toast(`${cfg.name} açıldı ve kuşanıldı`, "good");
+    this.audio.star();
+    saveState(this.state, true);
+  }
+
+  equipLantern(id) {
+    const cfg = LANTERN_BY_ID[id];
+    if (!cfg) return;
+    ensureLanternState(this.state);
+    if (!this.state.lanterns.unlocked.includes(id)) {
+      this.unlockLantern(id);
+      return;
+    }
+    if (this.state.lanterns.equipped === id) return;
+    this.state.lanterns.equipped = id;
+    this.selectedLantern = id;
+    this.refreshMods();
+    this.refreshLanternLook();
+    this.ui.renderLighthouses(this.state, id);
+    this.ui.toast(`${cfg.name} kuşanıldı`, "good");
+    this.audio.upgrade();
+    saveState(this.state, true);
+  }
+
+  upgradeLantern(id) {
+    const cfg = LANTERN_BY_ID[id];
+    if (!cfg) return;
+    ensureLanternState(this.state);
+    if (!this.state.lanterns.unlocked.includes(id)) return;
+    const level = lanternLevel(this.state, id);
+    if (level >= LANTERN_MAX_LEVEL) return;
+    const cost = lanternUpgradeCost(id, level);
+    if (this.state.coins < cost.coins || this.state.stars < cost.stars) {
+      const need = cost.stars > 0 ? `${formatNumber(cost.coins)} altın + ${cost.stars} yıldız` : `${formatNumber(cost.coins)} altın`;
+      this.ui.toast(`Yetersiz kaynak · ${need}`, "bad");
+      this.audio.miss();
+      return;
+    }
+    this.state.coins -= cost.coins;
+    this.state.stars -= cost.stars;
+    this.state.lanterns.levels[id] = cost.next;
+    this.refreshMods();
+    this.ui.setCoins(this.state.coins);
+    this.ui.setStars(this.state.stars);
+    this.ui.renderLighthouses(this.state, id);
+    this.ui.toast(`${cfg.name} · Seviye ${cost.next}`, "good");
+    this.audio.upgrade();
+    saveState(this.state, true);
   }
 
   /* ============================================================
@@ -297,10 +499,13 @@ export class Game {
     this.pendingCardsAt = 0;
 
     this.world.fleet.clear();
+    this.world.raiders.clear();
     this.world.sparks.clear();
     this.world.steam.clear();
+    this.world.setShowcaseMode(false);
     this.world.setStorm(false);
     this.world.applyTheme(this.info.weather, level === 1);
+    this.refreshLanternLook();
     this.world.beam.resetAim(true);
     this.world.setStorm(false);
     this.world.setCameraMode(this.state.camera);
@@ -312,6 +517,7 @@ export class Game {
 
     this.ui.showHUD();
     this.ui.setLevel(this.info);
+    this.ui.setHull(this.play.hp, this.play.maxHp, 0, this.state.coins);
     this.ui.setProgress(0, this.info.required);
     this.ui.setStormMode(this.info.isStorm);
     this.ui.setWeather(THEME_META[this.info.weather]);
@@ -487,7 +693,11 @@ export class Game {
   onShieldBlock(dmg) {
     this.ui.setFlash(0.08);
     this.ui.flashHull();
-    this.world.addShake(0.04);
+    this.world.addShake(0.05);
+    this.world.flashShield?.();
+    this.ui.flashShield?.();
+    this.ui.damageFloat(this.lighthouseDamageScreen(), `-${Math.round(dmg)}`, "hurt");
+    this.audio.shieldHit?.();
   }
 
   onCourier(ship) {
@@ -553,17 +763,49 @@ export class Game {
 
   /* ---------------- fener savunması ---------------- */
   onHullChange(hp, maxHp, quote) {
-    if (this.mode !== "playing" || this.introPending || !this.info || this.info.level < 4) {
+    if (this.mode !== "playing" || !this.info) {
       this.ui.hideHull();
       return;
     }
     this.ui.setHull(hp, maxHp, quote?.cost || 0, this.state.coins);
   }
 
+  onShipHit(ship, damage, crit, element) {
+    if (this.mode !== "playing" || !ship) return;
+    const p = ship.group.position.clone();
+    p.y += ship.centerY || 0.6;
+    const screen = this.world.projectToScreen(p);
+    if (screen.visible) {
+      const kind = crit ? "crit" : element === "ice" ? "slow" : "normal";
+      const label = crit ? "KRİTİK" : element === "ice" ? "YAVAŞ" : "";
+      this.ui.damageFloat(screen, `${Math.round(damage)}`, kind, label);
+    }
+    const sfx = this.mods.lantern?.cfg?.sfx || "crystal";
+    if (this.hitSfxAcc <= 0) {
+      this.audio.hit?.(sfx, crit);
+      this.hitSfxAcc = 0.16;
+    }
+    if (crit) this.world.addShake(0.025);
+  }
+
+  lighthouseDamageScreen() {
+    const anchor = this.world.island.anchors.light;
+    const p = anchor.clone();
+    p.y += 4.6;
+    const screen = this.world.projectToScreen(p);
+    return {
+      x: clamp(screen.x, 58, this.world.viewport.width - 58),
+      y: clamp(screen.y, 96, this.world.viewport.height - 130),
+    };
+  }
+
   onLighthouseHit(dmg, hp, maxHp, source) {
     this.ui.flashHull();
-    this.world.addShake(0.1);
-    this.ui.setFlash(0.12);
+    this.world.addShake(0.08);
+    this.ui.setFlash(0.1);
+    this.world.flashShield?.();
+    this.ui.flashShield?.();
+    this.ui.damageFloat(this.lighthouseDamageScreen(), `-${Math.round(dmg)}`, "hurt");
     this.audio.hullHit?.();
   }
 
@@ -580,7 +822,7 @@ export class Game {
     this.ui.showDefeat({
       level: this.info.level,
       coins: this.state.coins,
-      tower: this.state.stations.tower,
+      tower: this.state.stations.fuel,
     });
     this.audio.setMusicMode("paused");
     this.audio.hullDown?.();
@@ -781,8 +1023,27 @@ export class Game {
     this.audio.click();
   }
 
+  openSettings() {
+    if (this.mode !== "title") return;
+    this.settingsReturn = this.appScreen || "menu";
+    this.mode = "settings";
+    this.audio.click();
+    this.ui.showSettings(this.state);
+  }
+
+  closeSettings() {
+    this.ui.hideSettings();
+    this.mode = "title";
+    const back = this.settingsReturn || "menu";
+    this.settingsReturn = "menu";
+    if (back === "menu") this.showTitle();
+    else this.openScreen(back);
+    this.audio.click();
+  }
+
   openWorkshop(from = "title") {
     this.workshopReturn = from;
+    if (from === "title") this.workshopScreen = this.appScreen || "menu";
     if (from === "paused") this.ui.hidePause();
     this.mode = "workshop";
     this.ui.setSignalVisible(false);
@@ -811,7 +1072,10 @@ export class Game {
       this.mode = "title";
       this.ui.setSignalVisible(false);
       this.audio.setMusicMode("title");
-      this.ui.showTitle(this.state, this.info);
+      const back = this.workshopScreen || "menu";
+      this.workshopScreen = "menu";
+      if (back === "menu") this.showTitle();
+      else this.openScreen(back);
     }
   }
 
@@ -924,43 +1188,75 @@ export class Game {
   _bindEvents() {
     const ui = this.ui;
     ui.el.startBtn.addEventListener("click", () => this.requestStart());
-    ui.el.howtoStart.addEventListener("click", () => {
+    ui.el.settingsBtn?.addEventListener("click", () => this.openSettings());
+    ui.el.closeSettings?.addEventListener("click", () => this.closeSettings());
+    ui.el.setSoundBtn?.addEventListener("click", () => this.toggleSound());
+    ui.el.setQualityBtn?.addEventListener("click", () => this.toggleQuality());
+    ui.el.setResetBtn?.addEventListener("click", () => this.resetProgress());
+    const closeHowto = () => {
       this.state.tutorialSeen = true;
       saveState(this.state, true);
       ui.hideHowto();
-      if (this.pendingStart) this.beginPlay();
-      else {
-        this.mode = "title";
-        ui.showTitle(this.state, this.info);
+      if (this.pendingStart) {
+        this.beginPlay();
+        return;
       }
-    });
-    ui.el.closeHowto.addEventListener("click", () => {
-      ui.hideHowto();
       this.pendingStart = false;
       this.mode = "title";
-    });
+      const back = this.howtoReturn || "menu";
+      this.howtoReturn = "menu";
+      if (back === "menu") this.showTitle();
+      else this.openScreen(back);
+    };
+    ui.el.howtoStart.addEventListener("click", closeHowto);
+    ui.el.closeHowto.addEventListener("click", closeHowto);
     ui.el.howtoBtn.addEventListener("click", () => {
+      this.howtoReturn = this.appScreen || "menu";
       ui.showHowto();
       this.mode = "howto";
+      this.audio.click();
     });
-    ui.el.workshopBtnTitle.addEventListener("click", () => this.openWorkshop("title"));
+    ui.el.workshopBtnTitle.addEventListener("click", () => {
+      this.workshopScreen = this.appScreen || "menu";
+      this.openWorkshop("title");
+    });
     ui.el.closeWorkshop.addEventListener("click", () => this.closeWorkshop());
     ui.el.metaList.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-meta]");
       if (btn && !btn.disabled) this.buyMeta(btn.dataset.meta);
     });
 
-    ui.el.coinPill.addEventListener("click", () => {
-      ui.setSheetCollapsed(false);
-      this.audio.click();
+    const openWalletScreen = () => {
+      if (this.mode === "title" && this.appScreen !== "tycoon") this.openScreen("tycoon");
+      else this.audio.click();
+    };
+    ui.el.coinPill.addEventListener("click", openWalletScreen);
+    ui.el.starPill.addEventListener("click", openWalletScreen);
+
+    ui.el.bottomNav?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-screen]");
+      if (btn) this.openScreen(btn.dataset.screen);
     });
-    ui.el.starPill.addEventListener("click", () => {
-      if (this.mode === "playing" || this.mode === "paused") {
-        this.openWorkshop(this.mode);
-      } else if (this.mode === "title") {
-        this.openWorkshop("title");
+    ui.el.levelsPlayBtn?.addEventListener("click", () => this.playFromScreen(this.state.level));
+    ui.el.levelPath?.addEventListener("click", (e) => {
+      const node = e.target.closest("[data-level]");
+      if (!node || node.disabled) return;
+      this.playFromScreen(Number(node.dataset.level));
+    });
+    ui.el.lhList?.addEventListener("click", (e) => {
+      const card = e.target.closest("[data-lh]");
+      if (card) {
+        this.audio.click();
+        this.selectLantern(card.dataset.lh);
       }
     });
+    ui.el.lhEquip?.addEventListener("click", () => {
+      if (this.selectedLantern) this.equipLantern(this.selectedLantern);
+    });
+    ui.el.lhUpgrade?.addEventListener("click", () => {
+      if (this.selectedLantern) this.upgradeLantern(this.selectedLantern);
+    });
+    ui.el.collectBtn?.addEventListener("click", () => this.collectIdle());
 
     ui.el.camBtn.addEventListener("click", () => this.toggleCamera());
     ui.el.lightChip.addEventListener("click", () => this.toggleLightMode());
@@ -981,12 +1277,6 @@ export class Game {
     ui.el.qualityBtn.addEventListener("click", () => this.toggleQuality());
     ui.el.resetBtn.addEventListener("click", () => this.resetProgress());
     ui.el.rewardContinue.addEventListener("click", () => this.onStormRewardContinue());
-
-    ui.el.sheetToggle.addEventListener("click", () => {
-      const collapsed = ui.el.sheet.classList.contains("collapsed");
-      ui.setSheetCollapsed(!collapsed);
-      this.audio.click();
-    });
 
     // kartın tamamı dokunma alanı: tek elle yükseltme
     ui.el.upgradeCards.addEventListener("click", (e) => {
@@ -1039,10 +1329,15 @@ export class Game {
         if (this.mode === "paused") this.resume();
         else if (this.mode === "playing") this.openPause();
         else if (this.mode === "workshop") this.closeWorkshop();
+        else if (this.mode === "settings") this.closeSettings();
         else if (this.mode === "howto") {
           this.ui.hideHowto();
           this.pendingStart = false;
           this.mode = "title";
+          const back = this.howtoReturn || "menu";
+          this.howtoReturn = "menu";
+          if (back === "menu") this.showTitle();
+          else this.openScreen(back);
         }
         return;
       }
@@ -1108,16 +1403,14 @@ export class Game {
         }
       }
     } else if (this.mode === "title") {
-      this.world.setIdle(true);
-      const yaw = 0.15 + Math.sin(this.time * 0.23) * 0.5;
-      const pitch = 0.33 + Math.sin(this.time * 0.17 + 0.7) * 0.1;
-      this.world.beam.setAim(yaw, pitch);
-      this.world.update(dt, this.time, sim);
-      this.demoTimer -= dt;
-      if (this.demoTimer <= 0) {
-        this.demoTimer = 2.4;
-        if (this.world.fleet.ships.length < 3) this.spawnDemoShips();
+      this.world.setIdle(this.appScreen !== "lighthouses");
+      if (this.appScreen !== "lighthouses") {
+        const yaw = 0.15 + Math.sin(this.time * 0.23) * 0.5;
+        const pitch = 0.33 + Math.sin(this.time * 0.17 + 0.7) * 0.1;
+        this.world.beam.setAim(yaw, pitch);
       }
+      this.world.update(dt, this.time, sim);
+      this._accrueIdle(dt);
     } else {
       // duraklatılmış / kart / ödül ekranları: sahne donar
       this.world.update(0, this.time, sim);
@@ -1133,6 +1426,8 @@ export class Game {
         this.advanceLevel();
       }
     }
+
+    this.hitSfxAcc = Math.max(0, this.hitSfxAcc - dt);
 
     // arayüz sayaçları
     this.hudAcc += dt;
@@ -1164,6 +1459,7 @@ export class Game {
     this.saveAcc += dt;
     if (this.saveAcc > 6) {
       this.saveAcc = 0;
+      if (state.idle) state.idle.at = Date.now();
       saveState(state);
     }
 
