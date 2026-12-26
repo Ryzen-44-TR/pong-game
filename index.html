@@ -281,14 +281,42 @@
     </button>
 
     <!-- ============ yükleme ============ -->
-    <div id="loading" class="overlay loading-screen">
-      <div class="loading-mark">
-        <svg class="loading-star"><use href="#i-star"/></svg>
-        <div class="loading-rings"></div>
+    <div id="loading" class="overlay loading-screen" aria-busy="true">
+      <div class="loading-scene" aria-hidden="true">
+        <span class="loading-aurora"></span>
+        <span class="loading-stars"></span>
+        <span class="loading-cloud loading-cloud-a"></span>
+        <span class="loading-cloud loading-cloud-b"></span>
+        <span class="loading-cloud loading-cloud-c"></span>
+        <span class="loading-sea"></span>
+        <span class="loading-island">
+          <span class="loading-beam"></span>
+          <svg class="loading-lighthouse"><use href="#i-lighthouse"/></svg>
+        </span>
       </div>
-      <h1 class="game-logo small"><span>GÖKYÜZÜ</span><span>FENERİ</span></h1>
-      <div class="loading-bar"><i id="loadingBar"></i></div>
-      <p class="loading-text" id="loadingText">Bulutlar toplanıyor…</p>
+
+      <div class="loading-content">
+        <div class="loading-mark">
+          <span class="loading-halo"></span>
+          <svg class="loading-star"><use href="#i-star"/></svg>
+          <div class="loading-rings"></div>
+        </div>
+        <p class="loading-kicker">BULUTLARIN ÜSTÜNDE BİR YOLCULUK</p>
+        <h1 class="game-logo small"><span>GÖKYÜZÜ</span><span>FENERİ</span></h1>
+
+        <div class="loading-status">
+          <span class="loading-step" id="loadingStep">01 / 07 · TAŞLAR</span>
+          <span class="loading-percent" id="loadingPercent">0%</span>
+        </div>
+        <div class="loading-bar" id="loadingTrack" role="progressbar" aria-label="Oyun yükleniyor" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <i id="loadingBar"></i>
+        </div>
+        <p class="loading-text" id="loadingText" aria-live="polite" aria-atomic="true">Bulutlar toplanıyor…</p>
+        <p class="loading-tip" id="loadingTip">İpucu: altın ışığı gemilere yöneltmek için parmağını sürükle.</p>
+        <button class="btn-secondary loading-retry hidden" id="loadingRetry" type="button">Yeniden dene</button>
+      </div>
+
+      <p class="loading-footer" aria-hidden="true">BİR FENER · BİR ADA · BİR GÖKYÜZÜ</p>
     </div>
 
     <!-- ============ ana menü ============ -->

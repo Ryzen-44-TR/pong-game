@@ -340,14 +340,16 @@ export class AirRaid {
     this.onKilled?.(r);
   }
 
-  /** Işın yardımı için hedef listesi. */
+  /** Işın yardımı için hedef listesi. Çağıran tarafın dizisini yeniden kullanır. */
+  appendAimTargets(out = []) {
+    for (const r of this.list) {
+      if (r.alive && !r.leaving) out.push(r);
+    }
+    return out;
+  }
+
   aimTargets() {
-    return this.list.filter((r) => r.alive && !r.leaving).map((r) => ({
-      group: r.group,
-      centerY: 0.4,
-      delivered: false,
-      removed: !r.alive,
-    }));
+    return this.appendAimTargets([]);
   }
 
   fire(r) {
@@ -369,7 +371,9 @@ export class AirRaid {
 
   update(dt, time) {
     this.time = time;
-    for (const r of this.list.slice()) {
+    // Geriye doğru gez: _remove() diziden çıkarırken kare başına kopya gerekmesin.
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const r = this.list[i];
       if (r.removed) continue;
       if (!r.alive) {
         r.removeTimer -= dt;

@@ -15,6 +15,12 @@ const GOLD = new THREE.Color(0xffc45e);
 const STAR = new THREE.Color(0x9fe8ff);
 const MIRROR = new THREE.Color(0x9fe8ff);
 const LOST = new THREE.Color(0xff7a55);
+// Olay anında yeni Color üretmemek için yeniden kullanılan sabitler.
+// ParticlePool.emit() rengi anında kopyalar; paylaşım güvenli.
+const SMOKE = new THREE.Color(0x241f1c);
+const ULT_GOLD = new THREE.Color(0xffd27a);
+const SPARK_HIT = new THREE.Color(0xff7a4a);
+const SPARK_KILL = new THREE.Color(0xffd08a);
 
 export const COMBO_TIME = 6;
 export const URGENT_TIME = 9;
@@ -378,7 +384,7 @@ export class PlaySession {
         const p = this.world.island.anchors.light;
         this.world.steam.emit(p, {
           count: 3,
-          color: new THREE.Color(0x241f1c),
+          color: SMOKE,
           speed: 0.7,
           spread: 0.9,
           size: [0.35, 0.8],
@@ -459,7 +465,7 @@ export class PlaySession {
   }
 
   _updateUrgent(dt) {
-    for (const ship of this.world.fleet.ships.slice()) {
+    for (const ship of this.world.fleet.ships) {
       if (!ship.urgent || ship.delivered || ship.removed) continue;
       ship.urgentTime -= dt;
       this.world.fleet.setUrgent(ship, Math.max(0, ship.urgentTime / ship.urgentMax));
@@ -644,7 +650,7 @@ export class PlaySession {
     const origin = this.world.beam?.origin || new THREE.Vector3(0, 12, 0);
     this.world.sparks?.emit(origin.clone(), {
       count: 44,
-      color: new THREE.Color(cfg.color || 0xffd27a),
+      color: ULT_GOLD.set(cfg.color || 0xffd27a),
       speed: 3.6,
       spread: 1.8,
       size: [0.12, 0.34],
@@ -794,7 +800,7 @@ export class PlaySession {
         this._center.y += 0.35;
         this.world.sparks.emit(this._center, {
           count: killed ? 24 : 5,
-          color: killed ? new THREE.Color(0xffd08a) : new THREE.Color(0xff7a4a),
+          color: killed ? SPARK_KILL : SPARK_HIT,
           speed: killed ? 3.2 : 1.6,
           spread: 0.8,
           size: [0.1, 0.26],

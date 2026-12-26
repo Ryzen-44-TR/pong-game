@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.Gokyuzu" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/gokyuzu_bg</item>
+    <item name="android:colorAccent">@color/gokyuzu_gold</item>
+    <item name="android:statusBarColor">@color/gokyuzu_bg</item>
+    <item name="android:navigationBarColor">@color/gokyuzu_nav</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:windowActionModeOverlay">true</item>
+  </style>
+
+  <!-- Android 12 öncesi: normal pencere arka planı. -->
+  <style name="Theme.Gokyuzu.Splash" parent="Theme.Gokyuzu" />
+</resources>

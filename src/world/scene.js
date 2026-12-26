@@ -228,6 +228,8 @@ export class World {
     this.onStrike = null;
     this.dragging = false;
     this.reduceMotion = false;
+    this._beamTargets = [];
+    this._islandCtx = null;
 
     this._initRenderer();
     this._initCamera();
@@ -876,17 +878,22 @@ export class World {
       return;
     }
 
-    this.island.update(time, dt, {
-      steamPool: this.steam,
-      windSpeed: sim.windSpeed ?? 1,
-      windLevel: sim.windLevel ?? 0,
-      mirrorLevel: sim.mirrorLevel ?? 0,
-      fuelLevel: sim.fuelLevel ?? 0,
-      beamPower: sim.beamPower ?? 1,
-    });
+    const islandCtx = this._islandCtx || (this._islandCtx = { steamPool: this.steam });
+    islandCtx.steamPool = this.steam;
+    islandCtx.windSpeed = sim.windSpeed ?? 1;
+    islandCtx.windLevel = sim.windLevel ?? 0;
+    islandCtx.mirrorLevel = sim.mirrorLevel ?? 0;
+    islandCtx.fuelLevel = sim.fuelLevel ?? 0;
+    islandCtx.beamPower = sim.beamPower ?? 1;
+    this.island.update(time, dt, islandCtx);
     this.mirrorBeam.setOrigin(this.island.anchors.mirror);
 
-    this.beam.update(dt, time, this.fleet.ships.concat(this.raiders.aimTargets()), sim.beamBoost ?? 0);
+    // Kare başına yeni dizi/target nesnesi üretmeden huzme hedeflerini yeniden kullan.
+    const beamTargets = this._beamTargets;
+    beamTargets.length = 0;
+    for (const ship of this.fleet.ships) beamTargets.push(ship);
+    this.raiders.appendAimTargets(beamTargets);
+    this.beam.update(dt, time, beamTargets, sim.beamBoost ?? 0);
     this.mirrorBeam.update(dt, time);
 
     if (sim.mirrorTarget) {

@@ -13,7 +13,8 @@ export default defineConfig({
     allowedHosts: [".e2b.app", ".arena.ai", "localhost", "127.0.0.1"],
   },
   build: {
-    target: "es2020",
+    // Android WebView eski sürümlerde de çalışsın: ?. ve ?? aşağıya derlenir.
+    target: "es2018",
     chunkSizeWarningLimit: 1800,
   },
 });

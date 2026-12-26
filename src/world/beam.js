@@ -309,6 +309,8 @@ export class BeaconBeam {
 
     this._v = new THREE.Vector3();
     this._q = new THREE.Quaternion();
+    this._aimDir = new THREE.Vector3();
+    this._aimBest = new THREE.Vector3();
     this._smoothDir = this.dir.clone();
     this.time = 0;
     this.intensity = 0.9;
@@ -384,23 +386,24 @@ export class BeaconBeam {
     this.pitch = damp(this.pitch, this.targetPitch, 9, dt);
     this.signalMix = damp(this.signalMix, this.signal ? 1 : 0, 7, dt);
 
-    const dir = this.getBaseDir().clone();
+    const dir = this._aimDir.copy(this.getBaseDir());
 
     // hafif nişan yardımı — tek parmakla oynamayı rahatlatır
     if (ships && ships.length) {
       let best = null;
       let bestAngle = 0.18;
       for (const ship of ships) {
-        if (ship.delivered || ship.removed) continue;
+        if (ship.delivered || ship.removed || ship.alive === false || ship.leaving) continue;
         const v = this._v.copy(ship.group.position).sub(this.origin);
-        v.y += ship.centerY;
+        v.y += ship.centerY ?? 0.4;
         const d = v.length();
         if (d < 1) continue;
         v.divideScalar(d);
         const ang = Math.acos(clamp(dir.dot(v), -1, 1));
         if (ang < bestAngle) {
           bestAngle = ang;
-          best = v.clone(); // v, this._v'yi paylaşıyor; kopyalamazsak son gemi kazanır
+          // v, this._v'yi paylaşıyor; kopyalamazsak son gemi kazanır.
+          best = this._aimBest.copy(v);
         }
       }
       if (best) {

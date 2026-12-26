@@ -984,7 +984,9 @@ export class ShipFleet {
   }
 
   update(dt, time) {
-    for (const ship of this.ships.slice()) {
+    // Geriye doğru gez: remove() diziden çıkarırken kare başına kopya gerekmesin.
+    for (let index = this.ships.length - 1; index >= 0; index--) {
+      const ship = this.ships[index];
       ship.age += dt;
       let speed = ship.speed;
       if (ship.slowTime > 0) {

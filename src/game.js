@@ -30,7 +30,7 @@ const LOADING_LINES = [
   "Pirinç parlatılıyor…",
   "Bulutlar toplanıyor…",
   "Kristal mercek yerleştiriliyor…",
-  "Fener yakılıyor…",
+  "Mercek hizalanıyor…",
 ];
 
 export class Game {
@@ -96,6 +96,8 @@ export class Game {
       idle.pending = Math.min(2000000, (idle.pending || 0) + rate * seconds);
     }
     idle.at = now;
+    // Çevrimdışı ödülün iki kez verilmemesi için zaman damgasını hemen diske yaz.
+    saveState(this.state, true);
     this.idleAcc = 0;
   }
 
@@ -110,6 +112,11 @@ export class Game {
     idle.pending = Math.min(2000000, (idle.pending || 0) + rate * step);
     idle.at = Date.now();
     if (this.appScreen === "tycoon") this.ui.setIdleGold(idle.pending);
+  }
+
+  /** Android yaşam döngüsü köprüsü: beklemeden diske yaz. */
+  saveNow() {
+    saveState(this.state, true);
   }
 
   collectIdle() {
@@ -259,7 +266,12 @@ export class Game {
         this.resizeObserver.observe(this.stage);
       }
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden && this.mode === "playing") this.openPause();
+        // Arka plana geçerken hemen kaydet: Android süreci öldürülürse
+        // pagehide/beforeunload her zaman çalışmayabilir.
+        if (document.hidden) {
+          saveState(this.state, true);
+          if (this.mode === "playing") this.openPause();
+        }
       });
       window.addEventListener("beforeunload", () => saveState(this.state, true));
       window.addEventListener("pagehide", () => saveState(this.state, true));
@@ -269,8 +281,7 @@ export class Game {
       }
     } catch (err) {
       console.error(err);
-      this.ui.loadingProgress(1, "3B sahne başlatılamadı. Tarayıcını güncellemeyi dene.");
-      this.ui.el.loadingText.style.color = "#ffb3a0";
+      this.ui.loadingError("3B sahne başlatılamadı. Tarayıcını güncellemeyi dene.");
     }
   }
 
@@ -1314,6 +1325,61 @@ export class Game {
     window.location.reload();
   }
 
+  /**
+   * Android geri tuşu / Escape için tek giriş noktası.
+   * true: uygulama içinde ele alındı; false: kabuk uygulamayı kapatabilir.
+   */
+  handleBack() {
+    if (this.mode === "paused") {
+      this.resume();
+      return true;
+    }
+    if (this.mode === "playing") {
+      this.openPause();
+      return true;
+    }
+    if (this.mode === "workshop") {
+      this.closeWorkshop();
+      return true;
+    }
+    if (this.mode === "settings") {
+      this.closeSettings();
+      return true;
+    }
+    if (this.mode === "howto") {
+      this.ui.hideHowto();
+      this.pendingStart = false;
+      this.mode = "title";
+      const back = this.howtoReturn || "menu";
+      this.howtoReturn = "menu";
+      if (back === "menu") this.showTitle();
+      else this.openScreen(back);
+      return true;
+    }
+    if (this.mode === "levelResult") {
+      this.continueLevelResult();
+      return true;
+    }
+    if (this.mode === "stormReward") {
+      this.onStormRewardContinue();
+      return true;
+    }
+    if (this.mode === "defeat") {
+      this.ui.hideDefeat();
+      this.showTitle();
+      return true;
+    }
+    if (this.mode === "cards" || this.mode === "transition") return true;
+    if (this.mode === "title") {
+      if (this.appScreen !== "menu") {
+        this.openScreen("menu");
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
   /* ============================================================
      Girdi
      ============================================================ */
@@ -1461,19 +1527,7 @@ export class Game {
 
     window.addEventListener("keydown", (e) => {
       if (e.code === "Escape") {
-        if (this.mode === "paused") this.resume();
-        else if (this.mode === "playing") this.openPause();
-        else if (this.mode === "workshop") this.closeWorkshop();
-        else if (this.mode === "settings") this.closeSettings();
-        else if (this.mode === "howto") {
-          this.ui.hideHowto();
-          this.pendingStart = false;
-          this.mode = "title";
-          const back = this.howtoReturn || "menu";
-          this.howtoReturn = "menu";
-          if (back === "menu") this.showTitle();
-          else this.openScreen(back);
-        }
+        this.handleBack();
         return;
       }
       if (e.code === "Space") {

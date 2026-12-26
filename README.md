@@ -19,7 +19,19 @@ npm run preview
 ```
 
 Tarayıcıda WebGL2 gerekir. Oyun mobil öncelikli tasarlandı; masaüstünde de
-dikey 9:16 sahne olarak açılır.
+dikey 9:16 sahne olarak açılır. Üretim derlemesi **ES2018** hedefler; böylece
+Android WebView'lerde `?.` / `??` sözdizimi sorun çıkarmaz.
+
+## Açılış deneyimi
+
+İlk açılışta tam ekran bir **Gökyüzü Feneri** perdesi görünür: yıldızlı gökyüzü,
+sürüklenen bulutlar, ufuktaki fener ve nabız atan bir ışık huzmesi. Altında
+`TAŞLAR → AHŞAP → PİRİNÇ → BULUTLAR → ADA → FENER → HAZIR` aşamaları, yüzde
+göstergesi, dönen ipuçları ve `aria-live` durum metni bulunur. Doku ön yüklemesi
+gerçek ilerlemeyi bildirir; 3B sahne kurulunca perde en az 900 ms görünür
+kaldıktan sonra yumuşakça kapanır. WebGL2 veya doku yüklemesi başarısız olursa
+perde hata durumuna geçer, Türkçe bir açıklama ve **YENİDEN DENE** düğmesi
+gösterir; oyun boş bir siyah ekranda kalmaz.
 
 ## Dört ekran
 
@@ -159,6 +171,67 @@ menüsünden sıfırlayabilirsin.
   seri enerjisine göre açılır, kısılır ve filtrelenir. Ses düğmesi tüm sesi
   (müzik dahil) kapatır.
 - FPS düşerse grafik otomatik olarak dengeli moda alınır (gölge ve bloom kapanır).
+- Kare başına dizi/vektör üretimi azaltıldı: huzme hedefleri ve ada bağlamı
+  yeniden kullanılır, gemi/akıncı listeleri geriye doğru gezilir, parçacık
+  renkleri modül düzeyinde sabittir.
+
+## Android kabuğu
+
+`android/` klasörü, web derlemesini tek aktiviteli bir WebView kabuğunda paketler.
+Ayrı bir Gradle/AndroidX bağımlılığı yoktur; araçlar `android/build.sh` içinde
+ortam değişkenleriyle verilir.
+
+| Özellik | Değer |
+| --- | --- |
+| Paket | `com.gokyuzufeneri.game` |
+| Sürüm | `versionCode 1`, `versionName 1.0.0` |
+| Min / hedef SDK | **24 / 36** (Play'in 31 Ağustos 2026 sonrası zorunlu hedefi) |
+| Yönlendirme | Dikey, `singleTask`, `appCategory="game"` |
+| Varlıklar | `assets/public/`; `https://appassets.androidplatform.net/assets/public/index.html` üzerinden |
+| İzinler | İnternet izni yok; yalnızca yerel varlıklar, `usesCleartextTraffic="false"` |
+| Simge | `res/mipmap-*` (uyarlanabilir + legacy), kaynak `art/icon-512.png` |
+
+Web varlıkları güvenli bir özel kökenden sunulduğu için `localStorage` çalışır.
+`MainActivity`, yalnızca bu kökü gezinmeye açar; dış bağlantılar uygulama içinde
+açılmaz. Android 13+ **öngörülü geri tuşu** `OnBackInvokedCallback` ile, eski
+sürümler `onBackPressed` ile aynı JavaScript sözleşmesine bağlanır:
+
+```js
+window.__gokyuzuBack(); // "handled" | "exit"
+```
+
+`handled` oyun içi bir ekranı kapattı; `exit` ise kabuğun `finish()` çağırması
+gerektiği anlamına gelir. Başlık ekranında geri tuşu uygulamadan çıkar.
+
+### AAB üretimi
+
+Gerekli araçlar: JDK 8 `tools.jar` (veya uyumlu `javac`/`jarsigner`), Android
+API 36 `android.jar`, `aapt2`, `dx.jar`, `bundletool.jar`, `keytool` ve
+imzalama için `python3` + `openssl` (JDK 21'de `jarsigner` çalışmadığında
+otomatik yedek). Örnek:
+
+```bash
+export JAVA=/opt/jdk8/bin/java
+export TOOLS_JAR=/opt/jdk8/tools.jar
+export ANDROID_JAR=$ANDROID_HOME/platforms/android-36/android.jar
+export AAPT2=$ANDROID_HOME/build-tools/36.0.0/aapt2
+export DX_JAR=$ANDROID_HOME/build-tools/30.0.3/lib/dx.jar
+export BUNDLETOOL_JAR=/opt/bundletool.jar
+export KEYTOOL=/opt/jdk8/bin/keytool
+export KEYSTORE=/secure/gokyuzu-upload.keystore
+export KEYSTORE_PASS='...'
+export KEY_ALIAS=upload
+./android/build.sh
+```
+
+Betik `npm run build` → `aapt2` → `javac`/`dx` → modül zip'i → `bundletool
+build-bundle` → imza → JAR imza doğrulaması → `bundletool validate` sırasını
+izler ve `android/build/Gokyuzu-Feneri-1.0.0.aab` üretir. `jarsigner` bu JDK'de
+başarısız olursa `android/sign_aab.py` devreye girer; bu yol `KEY_PASS` ile
+`KEYSTORE_PASS`in aynı olmasını gerektirir. Üretim anahtarını depoya koyma.
+
+`android/build/` ve `android/assets/public/` üretilen çıktılardır; `.gitignore`
+ile dışlanır ve yeniden üretilebilir.
 
 `legacy-pong/` klasörü, deponun ilk halindeki klasik Pong oyununu arşiv olarak
 korur; yeni oyunun derlemesine dahil değildir.

@@ -2,3 +2,9 @@ node_modules/
 dist/
 .DS_Store
 *.log
+
+# Android çıktıları
+android/build/
+android/assets/public/
+__pycache__/
+*.pyc

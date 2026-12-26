@@ -11,8 +11,10 @@ function start() {
   if (!stage || !canvas) return;
   const game = new Game(stage);
   game.boot();
-  // geliştirici konsolu için
+  // geliştirici konsolu ve Android geri tuşu köprüsü
   window.__gokyuzu = game;
+  window.__gokyuzuBack = () => (game.handleBack() ? "handled" : "exit");
+  window.__gokyuzuSave = () => game.saveNow();
 }
 
 if (document.readyState === "loading") {

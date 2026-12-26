@@ -17,7 +17,8 @@ export class UI {
     this.game = game;
     this.el = {};
     const ids = [
-      "stage", "hud", "loading", "loadingBar", "loadingText", "title", "startBtn",
+      "stage", "hud", "loading", "loadingBar", "loadingText", "loadingStep",
+      "loadingPercent", "loadingTrack", "loadingTip", "loadingRetry", "title", "startBtn",
       "startBtnLabel", "resumeNote", "howtoBtn", "workshopBtnTitle", "howto",
       "closeHowto", "howtoStart", "workshop", "closeWorkshop", "workshopStars",
       "metaList", "powerOverlay", "powerCards", "powerSub", "rewardOverlay",
@@ -63,6 +64,10 @@ export class UI {
     this.lastCombo = 0;
     this._cameraToastTimer = 0;
     this._titleTimer = 0;
+    this._loadingStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+    this._loadingTimer = 0;
+    this._loadingHideTimer = 0;
+    this.el.loadingRetry?.addEventListener("click", () => window.location.reload());
   }
 
   /* ---------------- ekran kabuğu ---------------- */
@@ -279,14 +284,43 @@ export class UI {
 
   /* ---------------- yükleme ---------------- */
   loadingProgress(progress, text) {
-    const pct = Math.round(progress * 100);
+    const pct = Math.round(clamp(Number(progress) || 0, 0, 1) * 100);
     this.el.loadingBar.style.width = pct + "%";
+    this.el.loadingTrack?.setAttribute("aria-valuenow", String(pct));
+    setText(this.el.loadingPercent, pct + "%");
+    this.el.loading?.classList.remove("failed");
+
+    const phases = ["TAŞLAR", "AHŞAP", "PİRİNÇ", "BULUTLAR", "ADA", "FENER", "HAZIR"];
+    const phase = pct >= 100 ? 6 : pct >= 92 ? 5 : pct >= 72 ? 4 : pct >= 55 ? 3 : pct >= 32 ? 2 : pct >= 14 ? 1 : 0;
+    setText(this.el.loadingStep, `${String(phase + 1).padStart(2, "0")} / 07 · ${phases[phase]}`);
     if (text) setText(this.el.loadingText, text);
   }
 
+  loadingError(message) {
+    clearTimeout(this._loadingTimer);
+    clearTimeout(this._loadingHideTimer);
+    this.el.loading?.classList.remove("done", "hidden");
+    this.el.loading?.classList.add("failed");
+    this.el.loading?.setAttribute("aria-busy", "false");
+    this.el.loadingBar.style.width = "100%";
+    this.el.loadingTrack?.setAttribute("aria-valuenow", "100");
+    setText(this.el.loadingPercent, "!");
+    setText(this.el.loadingStep, "BAĞLANTI HATASI");
+    setText(this.el.loadingText, message);
+    this.el.loadingRetry?.classList.remove("hidden");
+  }
+
   hideLoading() {
-    this.el.loading.classList.add("done");
-    setTimeout(() => this.el.loading.classList.add("hidden"), 700);
+    if (!this.el.loading || this.el.loading.classList.contains("failed")) return;
+    if (this.el.loading.classList.contains("done")) return;
+    clearTimeout(this._loadingTimer);
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const wait = Math.max(0, 900 - (now - this._loadingStartedAt));
+    this._loadingTimer = setTimeout(() => {
+      this.el.loading.setAttribute("aria-busy", "false");
+      this.el.loading.classList.add("done");
+      this._loadingHideTimer = setTimeout(() => this.el.loading.classList.add("hidden"), 700);
+    }, wait);
   }
 
   /* ---------------- başlık ---------------- */
