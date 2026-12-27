@@ -19,6 +19,7 @@ export class Island {
     this.motes = [];
     this.windowGlows = [];
     this.windowFlash = 0;
+    this.reduceMotion = false;
     this._build();
   }
 
@@ -985,6 +986,10 @@ export class Island {
     this.windowFlash = Math.max(this.windowFlash, Math.min(1.2, strength));
   }
 
+  setReducedMotion(on) {
+    this.reduceMotion = Boolean(on);
+  }
+
   /* ---------------- animasyon ---------------- */
   update(t, dt, ctx = {}) {
     // mercek dönüşü ve ışık titremesi
@@ -1004,10 +1009,12 @@ export class Island {
     // ada pencereleri: sıcak taban parıltı + teslimat "pat"ı
     this.windowFlash = Math.max(0, this.windowFlash - dt * 3.2);
     const wf = this.windowFlash;
+    const flashScale = this.reduceMotion ? 0.55 : 1;
+    const flickScale = this.reduceMotion ? 0.4 : 1;
     for (const w of this.windowGlows) {
-      const flick = 0.9 + Math.sin(t * 3.4 + w.phase) * 0.08;
-      w.glow.material.opacity = w.base * flick + wf * 0.85;
-      w.glow.scale.setScalar(w.size * (1 + wf * 0.55));
+      const flick = 0.9 + Math.sin(t * 3.4 + w.phase) * 0.08 * flickScale;
+      w.glow.material.opacity = w.base * flick + wf * 0.85 * flashScale;
+      w.glow.scale.setScalar(w.size * (1 + wf * 0.55 * flashScale));
     }
 
     // bayrak dalgası

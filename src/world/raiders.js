@@ -193,6 +193,11 @@ export class AirRaid {
     this._v2 = new THREE.Vector3();
     this._m = new THREE.Vector3();
     this.time = 0;
+    this.reduceMotion = false;
+  }
+
+  setReducedMotion(on) {
+    this.reduceMotion = Boolean(on);
   }
 
   get count() {
@@ -377,6 +382,7 @@ export class AirRaid {
 
   update(dt, time) {
     this.time = time;
+    const motion = this.reduceMotion ? 0.35 : 1;
     // Geriye doğru gez: _remove() diziden çıkarırken kare başına kopya gerekmesin.
     for (let i = this.list.length - 1; i >= 0; i--) {
       const r = this.list[i];
@@ -407,34 +413,34 @@ export class AirRaid {
       // yaklaşma → hedefin önünde canlı bir süzülme
       const approachK = clamp(r.age / r.info.approach, 0, 1);
       const ease = 1 - Math.pow(1 - approachK, 3);
-      const bob = Math.sin(time * 1.8 + r.phase) * 0.3;
+      const bob = Math.sin(time * 1.8 + r.phase) * 0.3 * motion;
       r.group.position.lerpVectors(r.start, r.hover, ease);
-      r.group.position.y += bob + Math.sin(time * 0.8 + r.phase) * 0.15;
+      r.group.position.y += bob + Math.sin(time * 0.8 + r.phase) * 0.15 * motion;
       // varış noktasında neredeyse sabit durmak yerine geniş, yavaş bir daire çiz
-      r.group.position.x += Math.sin(time * 0.62 + r.phase) * 0.55 * ease;
-      r.group.position.y += Math.sin(time * 1.15 + r.phase * 1.7) * 0.22 * ease;
-      r.group.position.z += Math.cos(time * 0.58 + r.phase) * 0.4 * ease;
+      r.group.position.x += Math.sin(time * 0.62 + r.phase) * 0.55 * ease * motion;
+      r.group.position.y += Math.sin(time * 1.15 + r.phase * 1.7) * 0.22 * ease * motion;
+      r.group.position.z += Math.cos(time * 0.58 + r.phase) * 0.4 * ease * motion;
 
       // ışık altında yana kaç: dodge yumuşakça büyür, ışık gidince geri döner
       r.evade = Math.max(0, (r.evade || 0) - dt);
       r.dodge = damp(r.dodge || 0, r.evade > 0 ? 2.2 : 0, 3.4, dt);
       if (r.dodge > 0.01) {
         const side = r.evadeDir || r.side || 1;
-        r.group.position.x += side * r.dodge;
-        r.group.position.y += Math.sin(time * 8.5 + r.phase) * 0.16 * r.dodge;
-        r.group.position.z += Math.cos(time * 7.2 + r.phase) * 0.12 * r.dodge;
+        r.group.position.x += side * r.dodge * (this.reduceMotion ? 0.7 : 1);
+        r.group.position.y += Math.sin(time * 8.5 + r.phase) * 0.16 * r.dodge * motion;
+        r.group.position.z += Math.cos(time * 7.2 + r.phase) * 0.12 * r.dodge * motion;
       }
 
       // hedefe bak; hafif dalış saldırısı
       const diveK = r.attackCooldown > 0 && r.attacks > 0 ? Math.sin((1 - r.attackCooldown / r.info.cooldown) * Math.PI) : 0;
       if (diveK > 0) {
         this._m.copy(r.target).sub(r.group.position).normalize();
-        r.group.position.addScaledVector(this._m, diveK * 1.25);
+        r.group.position.addScaledVector(this._m, diveK * 1.25 * motion);
       }
       r.group.lookAt(r.target);
-      r.group.rotation.z = Math.sin(time * 1.15 + r.phase) * 0.12
-        - (r.evadeDir || r.side || 1) * (r.dodge / 2.2) * 0.42;
-      r.group.rotation.x += Math.sin(time * 0.9 + r.phase) * 0.03;
+      r.group.rotation.z = Math.sin(time * 1.15 + r.phase) * 0.12 * motion
+        - (r.evadeDir || r.side || 1) * (r.dodge / 2.2) * 0.42 * motion;
+      r.group.rotation.x += Math.sin(time * 0.9 + r.phase) * 0.03 * motion;
 
       if (r.prop) r.prop.rotation.z += dt * (22 + (r.dodge || 0) * 14);
       if (r.halo) {

@@ -1,6 +1,6 @@
 {
   "name": "gokyuzu-feneri",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Gökyüzü Feneri — dikey, tek elle oynanan 3B bulut adası tycoon oyunu",
   "scripts": {
     "dev": "vite",

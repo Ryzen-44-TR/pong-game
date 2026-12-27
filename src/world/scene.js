@@ -228,6 +228,7 @@ export class World {
     this.onStrike = null;
     this.dragging = false;
     this.reduceMotion = false;
+    this.motionScale = 1;
     this._beamTargets = [];
     this._islandCtx = null;
 
@@ -582,7 +583,16 @@ export class World {
 
   setReducedMotion(on) {
     this.reduceMotion = Boolean(on);
-    if (this.reduceMotion) this.cam.shake = 0;
+    // Kamera ve gövde salınımları "Hareket: Azaltılmış"ta %65 kısılır;
+    // oyunun okunabilirliği için ışık/gemi konumu korunur, sadece süs hareketi azalır.
+    this.motionScale = this.reduceMotion ? 0.35 : 1;
+    this.fleet?.setReducedMotion?.(this.reduceMotion);
+    this.raiders?.setReducedMotion?.(this.reduceMotion);
+    this.island?.setReducedMotion?.(this.reduceMotion);
+    if (this.reduceMotion) {
+      this.cam.shake = 0;
+      this.cam.tiltHold = 0;
+    }
   }
 
   addShake(amount) {
@@ -593,7 +603,7 @@ export class World {
   setDragging(dragging) {
     const on = Boolean(dragging);
     // Parmağı kaldırınca kamera yarım saniye daha ışığı izler, sonra döner.
-    if (!on && this.dragging) this.cam.tiltHold = 0.5;
+    if (!on && this.dragging) this.cam.tiltHold = this.reduceMotion ? 0.16 : 0.5;
     this.dragging = on;
     this.beam?.setInputActive(on);
   }
@@ -739,19 +749,20 @@ export class World {
       if (t >= 1) cam.intro.active = false;
     }
 
-    // boşta yumuşak süzülme
+    // boşta yumuşak süzülme (hareket azaltmada daha da sessiz)
+    const motion = this.motionScale || 1;
     let idleAz = 0;
     let idleElev = 0;
     if (cam.idle) {
-      idleAz = Math.sin(time * 0.07) * 0.055;
-      idleElev = Math.sin(time * 0.05 + 1.3) * 0.02;
+      idleAz = Math.sin(time * 0.07) * 0.055 * motion;
+      idleElev = Math.sin(time * 0.05 + 1.3) * 0.02 * motion;
     }
 
-    // ışık huzmesine göre en fazla ~12° eğilme; bırakınca 0,5 sn bekle
+    // ışık huzmesine göre en fazla ~12° eğilme; bırakınca bekle
     const yawRatio = clamp(this.beam.yaw / 1.15, -1, 1);
     const pitchRatio = clamp((this.beam.pitch - 0.08) / 0.5, -1, 1);
     cam.tiltHold = Math.max(0, (cam.tiltHold || 0) - dt);
-    const tiltScale = this.dragging || cam.tiltHold > 0 ? 1 : 0;
+    const tiltScale = (this.dragging || cam.tiltHold > 0 ? 1 : 0) * motion;
     const targetTiltAz = yawRatio * 0.195 * tiltScale;
     const targetTiltElev = -pitchRatio * 0.0825 * tiltScale;
     const targetRoll = -yawRatio * 0.0825 * tiltScale;

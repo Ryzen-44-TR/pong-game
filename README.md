@@ -39,7 +39,7 @@ Alt sekmedeki dört düğme tek elle gezinir:
 
 | Ekran | İçerik |
 | --- | --- |
-| **Ana Menü** | Sabit kamera, ada dioraması, tek büyük **OYNA** düğmesi, üstte altın ve yıldız. |
+| **Ana Menü** | Sabit kamera, ada dioraması, tek büyük **OYNA** düğmesi, üstte altın ve yıldız; ilk dokunuşta müzik başlar. |
 | **Tycoon** | Ada gelişimi paneli: Rüzgar Gülü, Kristal Ayna, Yakıt Deposu ve tek dokunuşla **TOPLA**. |
 | **Fenerler** | Dönen 3B fener vitrini, dört istatistik, yatay 10 fener şeridi, **KUŞAN** / **GELİŞTİR**. |
 | **Bölümler** | Gökyüzü rotası, sıradaki gemi türleri, kilitli bölümler ve **OYNA** düğmesi. |
@@ -79,7 +79,8 @@ genişliği, şarj hızı ve yıldız taşı açılış bedeli vardır.
   yardımı kademesiz artar, ani çekilme olmaz. (Masaüstü: sol tık + sürükle veya
   ok tuşları.)
 - **Kamera:** Sürüklerken ışığa doğru yaklaşık **%50 daha fazla** eğilir; parmak
-  kalkınca **0,5 saniye** bekleyip yumuşakça geri döner.
+  kalkınca **0,5 saniye** bekleyip yumuşakça geri döner. **Hareket: Azaltılmış**
+  seçiliyse eğilme %65 kısılır ve bekleme 0,16 saniyeye iner.
 - **Halkayı doldur:** Işığı bir geminin üzerinde tut; şarj halkası dolunca gemi
   altın ve yıldız taşı bırakır, ardından iskeleye doğru süzülür. Işık ayrılsa
   bile şarj **0,6 saniye** korunur; gemiler arasında rahatça gezebilirsin.
@@ -141,8 +142,9 @@ genişliği, şarj hızı ve yıldız taşı açılış bedeli vardır.
 - **Ayarlar:** Sağ üstteki dişli düğmesi ses, grafik kalitesi, **hareketi
   azaltma**, **titreşim** ve yolculuğu sıfırlama seçeneklerini açar. Titreşim
   teslimatta hafif, hasar alınca daha güçlü bir dokunsal geri bildirim verir.
-  Hareket azaltma; kamera sarsıntısını, giriş kamera uçuşunu ve arayüz
-  animasyonlarını kapatır.
+  Hareket azaltma; kamera sarsıntısını ve giriş kamera uçuşunu kapatır;
+  ışık eğilmesini, gemi/akıncı süs salınımlarını ve teslimat "pat"ını %65
+  kısar. Oynanış için gerekli konum ve okunabilirlik korunur.
 
 ### Canlı sahne
 
@@ -151,7 +153,8 @@ genişliği, şarj hızı ve yıldız taşı açılış bedeli vardır.
 - Teslimatta gemi iskeleye dönerken kısa bir **"pat" büyümesi** olur ve adanın
   pencereleri bir an parlar. Seri yükseldikçe hüzme daha sıcak turuncuya kayar.
 - Akıncılar ışık altında kaçınma manevrası yapar; ışık gidince süzülerek
-  yerlerine döner.
+  yerlerine döner. **Hareket: Azaltılmış** bu süs hareketlerini %65 kısar;
+  geminin konumu ve hedef bilgisi değişmez.
 
 Oyun her teslimatta ve düzenli aralıklarla cihaza otomatik kaydedilir
 (`localStorage`, `gokyuzu-feneri-save-v1`, kayıt biçimi v3; fenerler, bölüm
@@ -189,10 +192,12 @@ menüsünden sıfırlayabilirsin.
 - WebAudio ile prosedürel rüzgar, fener uğultusu, şarj tınıları, teslimat zili
   ve gök gürültüsü.
 - **Uyarlanabilir müzik:** `src/core/music.js` içinde dosyasız, prosedürel bir
-  Am–F–C–G pad/arp/bas döngüsü üretilir. Başlık, oyun, fırtına, duraklatma ve
-  ödül modlarına; gün batımı/alacakaranlık/kutup ışıkları/fırtına havasına ve
-  seri enerjisine göre açılır, kısılır ve filtrelenir. Ses düğmesi tüm sesi
-  (müzik dahil) kapatır.
+  **D hicaz** ezgisi üretilir: nefesli ney, kısa saz tıngırtısı, çerçeve davulu,
+  alçak pedal ve taş oda yankısı. Ezgi D–Bb–Gm–Eb yürüyüşünde yükselip son
+  akorda çözülmez; fırtına modunda pes ve gerginleşir. Başlık, oyun, fırtına,
+  duraklatma ve ödül modlarına; hava durumuna ve seri enerjisine göre açılır,
+  kısılır ve filtrelenir. Tarayıcı ses kilidi yüzünden müzik **ilk dokunuşta**
+  başlar; ses düğmesi tüm sesi (müzik dahil) kapatır.
 - FPS düşerse grafik otomatik olarak dengeli moda alınır (gölge ve bloom kapanır).
 - Kare başına dizi/vektör üretimi azaltıldı: huzme hedefleri ve ada bağlamı
   yeniden kullanılır, gemi/akıncı listeleri geriye doğru gezilir, parçacık
@@ -207,7 +212,7 @@ ortam değişkenleriyle verilir.
 | Özellik | Değer |
 | --- | --- |
 | Paket | `com.gokyuzufeneri.game` |
-| Sürüm | `versionCode 3`, `versionName 1.0.2` |
+| Sürüm | `versionCode 4`, `versionName 1.0.3` |
 | Min / hedef SDK | **24 / 36** (Play'in 31 Ağustos 2026 sonrası zorunlu hedefi) |
 | Yönlendirme | Dikey, `singleTask`, `appCategory="game"` |
 | Varlıklar | `assets/public/`; `https://appassets.androidplatform.net/assets/public/index.html` üzerinden |
@@ -252,7 +257,7 @@ export KEY_ALIAS=upload
 
 Betik `npm run build` → `aapt2` → `javac`/`dx` → modül zip'i → `bundletool
 build-bundle` → imza → JAR imza doğrulaması → `bundletool validate` sırasını
-izler ve `android/build/Gokyuzu-Feneri-1.0.2.aab` üretir. `jarsigner` bu JDK'de
+izler ve `android/build/Gokyuzu-Feneri-1.0.3.aab` üretir. `jarsigner` bu JDK'de
 başarısız olursa `android/sign_aab.py` devreye girer; bu yol `KEY_PASS` ile
 `KEYSTORE_PASS`in aynı olmasını gerektirir. Üretim anahtarını depoya koyma.
 
@@ -263,10 +268,10 @@ için aynı modülden üretilen, **APK Signature Scheme v2/v3** ile imzalanmış
 evrensel APK teslim edilir:
 
 ```
-gokyuzu-feneri-1.0.2.apk
+gokyuzu-feneri-1.0.3.apk
 ```
 
-APK, AAB ile aynı paket adı/sürümü taşır (`com.gokyuzufeneri.game`, 1.0.2).
+APK, AAB ile aynı paket adı/sürümü taşır (`com.gokyuzufeneri.game`, 1.0.3).
 Android 7.0 ve üzeri (minSdk 24) cihazlara kurulabilir. Play Console'a AAB,
 telefon testi için APK kullanılmalıdır; ikisini aynı anahtarla imzala.
 

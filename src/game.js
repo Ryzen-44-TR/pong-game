@@ -1434,6 +1434,25 @@ export class Game {
      ============================================================ */
   _bindEvents() {
     const ui = this.ui;
+    // Tarayıcı sesi ilk dokunuşa kadar kilitler. Başlık ekranındaki ilk
+    // dokunuşta müziği başlat; böylece menü sessiz kalmıyor.
+    const unlockAudio = () => {
+      this.audio.unlock();
+      this.audio.init();
+      this.audio.setMuted(this.state.muted);
+      this.audio.setWeather(this.info?.weather || "sunset");
+      const musicMode = this.mode === "playing"
+        ? (this.info?.isStorm ? "storm" : "playing")
+        : this.mode === "paused"
+          ? "paused"
+          : ["levelResult", "stormReward", "defeat"].includes(this.mode)
+            ? "reward"
+            : "title";
+      this.audio.setMusicMode(musicMode);
+    };
+    window.addEventListener("pointerdown", unlockAudio, { once: true, capture: true });
+    window.addEventListener("keydown", unlockAudio, { once: true });
+
     ui.el.startBtn.addEventListener("click", () => this.requestStart());
     ui.el.settingsBtn?.addEventListener("click", () => this.openSettings());
     ui.el.closeSettings?.addEventListener("click", () => this.closeSettings());
