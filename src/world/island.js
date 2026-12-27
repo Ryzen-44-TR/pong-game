@@ -17,6 +17,8 @@ export class Island {
     this.anchors = {};
     this.animated = {};
     this.motes = [];
+    this.windowGlows = [];
+    this.windowFlash = 0;
     this._build();
   }
 
@@ -314,6 +316,7 @@ export class Island {
       const glow = glowSprite(this.bank.glow, 0xffab4f, 0.45, 0.5);
       glow.position.set(0, 0, 0.12);
       g.add(glow);
+      this.windowGlows.push({ glow, base: 0.5, size: 0.45, phase: y * 1.7 });
     }
 
     // galeri
@@ -977,6 +980,11 @@ export class Island {
     this.group.add(flock);
   }
 
+  /** Teslimat anında pencereler kısa süre parlar. */
+  pulseWindows(strength = 1) {
+    this.windowFlash = Math.max(this.windowFlash, Math.min(1.2, strength));
+  }
+
   /* ---------------- animasyon ---------------- */
   update(t, dt, ctx = {}) {
     // mercek dönüşü ve ışık titremesi
@@ -991,6 +999,15 @@ export class Island {
     if (this.animated.lightFlare) {
       this.animated.lightFlare.material.opacity = 0.35 + Math.sin(t * 9.3) * 0.12;
       this.animated.lightFlare.scale.setScalar(0.75 + Math.sin(t * 4.4) * 0.12);
+    }
+
+    // ada pencereleri: sıcak taban parıltı + teslimat "pat"ı
+    this.windowFlash = Math.max(0, this.windowFlash - dt * 3.2);
+    const wf = this.windowFlash;
+    for (const w of this.windowGlows) {
+      const flick = 0.9 + Math.sin(t * 3.4 + w.phase) * 0.08;
+      w.glow.material.opacity = w.base * flick + wf * 0.85;
+      w.glow.scale.setScalar(w.size * (1 + wf * 0.55));
     }
 
     // bayrak dalgası

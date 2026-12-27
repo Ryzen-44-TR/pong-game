@@ -8,6 +8,17 @@ import { glowSprite } from "./parts.js";
    ============================================================ */
 
 const UP = new THREE.Vector3(0, 1, 0);
+const AIM_EDGE = 0.2;
+
+/** Kenara yaklaşırken adımı kısaltan yumuşak sınır. */
+function softAimStep(v, lo, hi, delta) {
+  const room = delta > 0 ? hi - v : v - lo;
+  if (room <= 0) return v;
+  const cap = Math.max(0.0001, room * 0.55);
+  const limited = Math.sign(delta) * Math.min(Math.abs(delta), cap);
+  const factor = clamp(room / AIM_EDGE, 0.12, 1);
+  return clamp(v + limited * factor, lo, hi);
+}
 
 function coneGeometry(length, radius, radial = 36, rings = 12) {
   const positions = [];
@@ -189,6 +200,22 @@ export class BeaconBeam {
     this.targetPitch = basePitch;
     this.power = 1;
     this.width = 1;
+    this.inputActive = false;
+    this.glideYaw = 0;
+    this.glidePitch = 0;
+    this.glideTime = 0;
+    this.glideDur = 0.5;
+    this.lastAimYaw = 0;
+    this.lastAimPitch = 0;
+    this.lastAimAt = -1;
+    this.warmth = 0;
+    this._warmColor = new THREE.Color(0xff8a3a);
+    this._baseLayerColors = [];
+    this._baseCoreColors = [];
+    this._baseFlare = null;
+    this._baseSoft = null;
+    this._baseDust = null;
+    this._baseSpot = null;
     this.signal = false;
     this.signalMix = 0;
     this.length = 44;
@@ -336,14 +363,39 @@ export class BeaconBeam {
     const base = new THREE.Color(color);
     const coreCol = new THREE.Color(core);
     const glowCol = new THREE.Color(glow);
+    this._baseLayerColors.length = 0;
+    this._baseCoreColors.length = 0;
     for (const layer of this.layers) {
-      layer.mat.uniforms.uColor.value.copy(layer.baseRadius < 2 ? coreCol : base);
-      layer.mat.uniforms.uCoreColor.value.copy(coreCol);
+      this._baseLayerColors.push((layer.baseRadius < 2 ? coreCol : base).clone());
+      this._baseCoreColors.push(coreCol.clone());
     }
-    if (this.flare?.material?.color) this.flare.material.color.copy(glowCol);
-    for (const s of this.soft) s.mat.color.copy(glowCol);
-    if (this.dustMat) this.dustMat.uniforms.uColor.value.copy(coreCol);
-    if (this.spot) this.spot.color.copy(base);
+    this._baseFlare = glowCol.clone();
+    this._baseSoft = glowCol.clone();
+    this._baseDust = coreCol.clone();
+    this._baseSpot = base.clone();
+    this._applyWarmth();
+  }
+
+  /** Seri uzadıkça huzmeyi ve spot ışığını sıcak turuncuya çeker. */
+  setWarmth(value) {
+    const v = clamp(value, 0, 1);
+    if (Math.abs(v - this.warmth) < 0.008) return;
+    this.warmth = v;
+    this._applyWarmth();
+  }
+
+  _applyWarmth() {
+    if (!this._baseLayerColors.length) return;
+    const w = this.warmth;
+    for (let i = 0; i < this.layers.length; i++) {
+      const layer = this.layers[i];
+      layer.mat.uniforms.uColor.value.copy(this._baseLayerColors[i]).lerp(this._warmColor, w * 0.42);
+      layer.mat.uniforms.uCoreColor.value.copy(this._baseCoreColors[i]).lerp(this._warmColor, w * 0.22);
+    }
+    if (this._baseFlare && this.flare?.material?.color) this.flare.material.color.copy(this._baseFlare).lerp(this._warmColor, w * 0.45);
+    if (this._baseSoft) for (const s of this.soft) s.mat.color.copy(this._baseSoft).lerp(this._warmColor, w * 0.4);
+    if (this._baseDust && this.dustMat) this.dustMat.uniforms.uColor.value.copy(this._baseDust).lerp(this._warmColor, w * 0.35);
+    if (this._baseSpot && this.spot) this.spot.color.copy(this._baseSpot).lerp(this._warmColor, w * 0.5);
   }
 
   setPower(power, width) {
@@ -351,9 +403,31 @@ export class BeaconBeam {
     this.width = width;
   }
 
+  /** Sürükleme bittiğinde huzme kısa bir süre süzülüp dursun. */
+  setInputActive(active) {
+    const on = Boolean(active);
+    if (on === this.inputActive) return;
+    this.inputActive = on;
+    if (on) {
+      this.glideTime = 0;
+      return;
+    }
+    const now = typeof performance !== "undefined" ? performance.now() : 0;
+    const fresh = now - this.lastAimAt < 90;
+    this.glideYaw = fresh ? clamp(this.lastAimYaw * 14, -0.13, 0.13) : 0;
+    this.glidePitch = fresh ? clamp(this.lastAimPitch * 14, -0.08, 0.08) : 0;
+    this.glideTime = fresh ? this.glideDur : 0;
+  }
+
   aim(dx, dy) {
-    this.targetYaw = clamp(this.targetYaw + dx * 0.0052, -1.15, 1.15);
-    this.targetPitch = clamp(this.targetPitch - dy * 0.0042, -0.2, 0.9);
+    // Kenara yaklaşırken adım hem kısalır hem küçülür: sert duvar yerine fren.
+    const beforeYaw = this.targetYaw;
+    const beforePitch = this.targetPitch;
+    this.targetYaw = softAimStep(this.targetYaw, -1.15, 1.15, dx * 0.0052);
+    this.targetPitch = softAimStep(this.targetPitch, -0.2, 0.9, -dy * 0.0042);
+    this.lastAimYaw = this.targetYaw - beforeYaw;
+    this.lastAimPitch = this.targetPitch - beforePitch;
+    this.lastAimAt = typeof performance !== "undefined" ? performance.now() : 0;
   }
 
   setAim(yaw, pitch) {
@@ -382,16 +456,29 @@ export class BeaconBeam {
 
   update(dt, time, ships, extraBoost = 0) {
     this.time = time;
-    this.yaw = damp(this.yaw, this.targetYaw, 9, dt);
-    this.pitch = damp(this.pitch, this.targetPitch, 9, dt);
+    let yawTarget = this.targetYaw;
+    let pitchTarget = this.targetPitch;
+    if (this.glideTime > 0) {
+      this.glideTime = Math.max(0, this.glideTime - dt);
+      const k = this.glideTime / this.glideDur;
+      const ease = k * k;
+      yawTarget = clamp(this.targetYaw + this.glideYaw * ease, -1.15, 1.15);
+      pitchTarget = clamp(this.targetPitch + this.glidePitch * ease, -0.2, 0.9);
+    }
+    // Sürüklerken daha çevik (13,5), bırakınca yumuşak süzülme (8,5).
+    const follow = this.inputActive ? 13.5 : 8.5;
+    this.yaw = damp(this.yaw, yawTarget, follow, dt);
+    this.pitch = damp(this.pitch, pitchTarget, follow, dt);
     this.signalMix = damp(this.signalMix, this.signal ? 1 : 0, 7, dt);
 
     const dir = this._aimDir.copy(this.getBaseDir());
 
-    // hafif nişan yardımı — tek parmakla oynamayı rahatlatır
+    // Yumuşak nişan yardımı: ışık gemiye yaklaştıkça çekim kademesiz artar.
+    // Sabit eşik + sabit çekim, gemi huzmeye girince sıçrama hissi veriyordu.
     if (ships && ships.length) {
       let best = null;
-      let bestAngle = 0.18;
+      let bestGain = 0;
+      const maxAngle = 0.3;
       for (const ship of ships) {
         if (ship.delivered || ship.removed || ship.alive === false || ship.leaving) continue;
         const v = this._v.copy(ship.group.position).sub(this.origin);
@@ -400,14 +487,17 @@ export class BeaconBeam {
         if (d < 1) continue;
         v.divideScalar(d);
         const ang = Math.acos(clamp(dir.dot(v), -1, 1));
-        if (ang < bestAngle) {
-          bestAngle = ang;
+        if (ang >= maxAngle) continue;
+        const closeness = 1 - ang / maxAngle;
+        const gain = closeness * closeness * (3 - 2 * closeness) * 0.6;
+        if (gain > bestGain) {
+          bestGain = gain;
           // v, this._v'yi paylaşıyor; kopyalamazsak son gemi kazanır.
           best = this._aimBest.copy(v);
         }
       }
-      if (best) {
-        dir.lerp(best, 0.45).normalize();
+      if (best && bestGain > 0.001) {
+        dir.lerp(best, bestGain).normalize();
       }
     }
 
@@ -415,7 +505,7 @@ export class BeaconBeam {
     this._q.setFromUnitVectors(UP, dir);
     this.group.quaternion.copy(this._q);
 
-    const power = this.power + extraBoost + this.signalMix * 0.9;
+    const power = this.power + extraBoost + this.signalMix * 0.9 + this.warmth * 0.12;
     for (const layer of this.layers) {
       layer.mat.uniforms.uTime.value = time;
       layer.mat.uniforms.uPower.value = power;
@@ -440,7 +530,7 @@ export class BeaconBeam {
     this.spot.position.copy(this.origin);
     this.spotTarget.position.copy(this.origin).addScaledVector(dir, 30);
     this.spotTarget.updateMatrixWorld();
-    this.spot.intensity = 55 * power;
+    this.spot.intensity = 55 * power * (1 + this.warmth * 0.1);
 
     return dir;
   }

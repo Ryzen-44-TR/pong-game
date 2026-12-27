@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { clamp, rand, TAU } from "../core/utils.js";
+import { clamp, damp, rand, TAU } from "../core/utils.js";
 import { place, glowSprite, setShadows } from "./parts.js";
 
 /* ============================================================
@@ -268,6 +268,9 @@ export class AirRaid {
       tracer,
       tracerLife: 0,
       hitFlash: 0,
+      evade: 0,
+      evadeDir: side,
+      dodge: 0,
       phase: rand(0, TAU),
       prop: model.getObjectByName("raiderProp"),
       eye: model.userData.eye,
@@ -302,6 +305,9 @@ export class AirRaid {
     if (!r || !r.alive) return false;
     let remaining = Math.max(0, Number(amount) || 0);
     r.hitFlash = 0.18;
+    // ışık altında kalınca yana kaçma manevrası
+    r.evade = Math.max(r.evade || 0, 0.85);
+    r.evadeDir = r.evadeDir || r.side || 1;
     if (r.shield > 0) {
       const absorbed = Math.min(r.shield, remaining);
       r.shield -= absorbed;
@@ -398,13 +404,26 @@ export class AirRaid {
         continue;
       }
 
-      // yaklaşma → hedefin önünde asılı kalma
+      // yaklaşma → hedefin önünde canlı bir süzülme
       const approachK = clamp(r.age / r.info.approach, 0, 1);
       const ease = 1 - Math.pow(1 - approachK, 3);
       const bob = Math.sin(time * 1.8 + r.phase) * 0.3;
       r.group.position.lerpVectors(r.start, r.hover, ease);
       r.group.position.y += bob + Math.sin(time * 0.8 + r.phase) * 0.15;
-      r.group.position.x += Math.sin(time * 0.7 + r.phase) * 0.2;
+      // varış noktasında neredeyse sabit durmak yerine geniş, yavaş bir daire çiz
+      r.group.position.x += Math.sin(time * 0.62 + r.phase) * 0.55 * ease;
+      r.group.position.y += Math.sin(time * 1.15 + r.phase * 1.7) * 0.22 * ease;
+      r.group.position.z += Math.cos(time * 0.58 + r.phase) * 0.4 * ease;
+
+      // ışık altında yana kaç: dodge yumuşakça büyür, ışık gidince geri döner
+      r.evade = Math.max(0, (r.evade || 0) - dt);
+      r.dodge = damp(r.dodge || 0, r.evade > 0 ? 2.2 : 0, 3.4, dt);
+      if (r.dodge > 0.01) {
+        const side = r.evadeDir || r.side || 1;
+        r.group.position.x += side * r.dodge;
+        r.group.position.y += Math.sin(time * 8.5 + r.phase) * 0.16 * r.dodge;
+        r.group.position.z += Math.cos(time * 7.2 + r.phase) * 0.12 * r.dodge;
+      }
 
       // hedefe bak; hafif dalış saldırısı
       const diveK = r.attackCooldown > 0 && r.attacks > 0 ? Math.sin((1 - r.attackCooldown / r.info.cooldown) * Math.PI) : 0;
@@ -413,10 +432,11 @@ export class AirRaid {
         r.group.position.addScaledVector(this._m, diveK * 1.25);
       }
       r.group.lookAt(r.target);
-      r.group.rotation.z = Math.sin(time * 1.15 + r.phase) * 0.12;
+      r.group.rotation.z = Math.sin(time * 1.15 + r.phase) * 0.12
+        - (r.evadeDir || r.side || 1) * (r.dodge / 2.2) * 0.42;
       r.group.rotation.x += Math.sin(time * 0.9 + r.phase) * 0.03;
 
-      if (r.prop) r.prop.rotation.z += dt * 22;
+      if (r.prop) r.prop.rotation.z += dt * (22 + (r.dodge || 0) * 14);
       if (r.halo) {
         const pulse = 0.55 + Math.sin(time * 4 + r.phase) * 0.18 + (r.hitFlash > 0 ? 0.35 : 0);
         r.halo.material.opacity = pulse;

@@ -74,13 +74,21 @@ genişliği, şarj hızı ve yıldız taşı açılış bedeli vardır.
 ## Nasıl oynanır?
 
 - **Sürükle:** Parmağını sahne üzerinde sürükleyerek fenerin ışığını döndür.
-  Kamera değil, yalnızca ışık hareket eder. (Masaüstü: sol tık + sürükle veya
+  Işık parmağı çevik bir hızla izler, bırakınca yarım saniyelik yumuşak bir
+  süzülmeyle durur. Ekran kenarlarında adım küçülür; gemiye yaklaşınca nişan
+  yardımı kademesiz artar, ani çekilme olmaz. (Masaüstü: sol tık + sürükle veya
   ok tuşları.)
+- **Kamera:** Sürüklerken ışığa doğru yaklaşık **%50 daha fazla** eğilir; parmak
+  kalkınca **0,5 saniye** bekleyip yumuşakça geri döner.
 - **Halkayı doldur:** Işığı bir geminin üzerinde tut; şarj halkası dolunca gemi
-  altın ve yıldız taşı bırakır, ardından iskeleye doğru süzülür.
+  altın ve yıldız taşı bırakır, ardından iskeleye doğru süzülür. Işık ayrılsa
+  bile şarj **0,6 saniye** korunur; gemiler arasında rahatça gezebilirsin.
 - **Seriyi koru:** Gemileri 6 saniye içinde üst üste teslim edersen **seri**
-  büyür (×9'a kadar). Seri, teslimat altınını çoğaltır ve bölüm sonu bonusuna
-  eklenir. Işığı kaldırırsan veya acil kargo kaçarsa seri bozulur.
+  büyür (×9'a kadar). Seri, teslimat altınını çoğaltır, ışığı giderek ısıtır ve
+  bölüm sonu bonusuna eklenir. Işığı kaldırırsan veya acil kargo kaçarsa seri
+  bozulur.
+- **Boş gökyüzü:** Yeni gemiler normalde **2,5–4 saniyede**, fırtınada daha sık
+  gelir; ekranda hiç gemi kalmazsa yenisi **0,5 saniyede** belirir.
 - **Acil kargo:** Turuncu halkalı gemiler 9 saniye içinde teslim edilmeli; ödül
   **×1,5 altın + 1 yıldız**. Süresi dolan gemi kaçar ve seriyi bozar.
 - **Fener seç:** Fenerler ekranında yatay şeritten bir fener seç; KUŞAN ile
@@ -98,9 +106,11 @@ genişliği, şarj hızı ve yıldız taşı açılış bedeli vardır.
   Altın kazanımı bölüm ilerledikçe yavaşlar; her yükseltme uzun vadeli yatırımdır.
 - **Akıncılar:** 4. bölümden itibaren karanlık hava araçları fenere dalış
   yapar. Fenerin canı azalır; ışığı akıncının üzerinde tutarak onu düşür
-  (altın ödülü) veya üstteki altın düğmesiyle onar. Can biterse bölüm baştan başlar;
-  altın, yıldız ve gemi günlüğü korunur. 6. bölümden sonra akıncılar V düzeni
-  ve eskortlu karışık konvoylar halinde de gelebilir.
+  (altın ödülü) veya üstteki altın düğmesiyle onar. Akıncılar varış noktasında
+  geniş bir daire çizerek süzülür; ışık altında yana kaçma manevrası yapar ve
+  yatarlar. Can biterse bölüm baştan başlar; altın, yıldız ve gemi günlüğü
+  korunur. 6. bölümden sonra akıncılar V düzeni ve eskortlu karışık konvoylar
+  halinde de gelebilir.
 - **Hasarlı ışık:** Fenerin canı düştükçe hüzme gücü ve demeti zayıflar;
   onarım yalnızca canı değil, ışığın toplama hızını da geri getirir.
 - **Acil kalkan:** 4. bölümden itibaren SİNYAL düğmesinin yanındaki kalkan
@@ -129,8 +139,19 @@ genişliği, şarj hızı ve yıldız taşı açılış bedeli vardır.
 - **Duraklat:** Üstteki menü düğmesi, `Esc` veya `Space`. `M` sesi kapatır.
   Mola ekranındaki **Ana menüye dön** ilerlemeyi kaydedip başlık ekranına döner.
 - **Ayarlar:** Sağ üstteki dişli düğmesi ses, grafik kalitesi, **hareketi
-  azaltma** ve yolculuğu sıfırlama seçeneklerini açar. Hareket azaltma; kamera
-  sarsıntısını, giriş kamera uçuşunu ve arayüz animasyonlarını kapatır.
+  azaltma**, **titreşim** ve yolculuğu sıfırlama seçeneklerini açar. Titreşim
+  teslimatta hafif, hasar alınca daha güçlü bir dokunsal geri bildirim verir.
+  Hareket azaltma; kamera sarsıntısını, giriş kamera uçuşunu ve arayüz
+  animasyonlarını kapatır.
+
+### Canlı sahne
+
+- Işık vurdukça gemilerin pervaneleri hızlanır, gövde ışığa doğru hafifçe
+  yatar; şarj arttıkça halka ve aura parlar.
+- Teslimatta gemi iskeleye dönerken kısa bir **"pat" büyümesi** olur ve adanın
+  pencereleri bir an parlar. Seri yükseldikçe hüzme daha sıcak turuncuya kayar.
+- Akıncılar ışık altında kaçınma manevrası yapar; ışık gidince süzülerek
+  yerlerine döner.
 
 Oyun her teslimatta ve düzenli aralıklarla cihaza otomatik kaydedilir
 (`localStorage`, `gokyuzu-feneri-save-v1`, kayıt biçimi v3; fenerler, bölüm
@@ -186,11 +207,11 @@ ortam değişkenleriyle verilir.
 | Özellik | Değer |
 | --- | --- |
 | Paket | `com.gokyuzufeneri.game` |
-| Sürüm | `versionCode 2`, `versionName 1.0.1` |
+| Sürüm | `versionCode 3`, `versionName 1.0.2` |
 | Min / hedef SDK | **24 / 36** (Play'in 31 Ağustos 2026 sonrası zorunlu hedefi) |
 | Yönlendirme | Dikey, `singleTask`, `appCategory="game"` |
 | Varlıklar | `assets/public/`; `https://appassets.androidplatform.net/assets/public/index.html` üzerinden |
-| İzinler | İnternet izni yok; yalnızca yerel varlıklar, `usesCleartextTraffic="false"` |
+| İzinler | İnternet izni yok; yalnızca yerel varlıklar, `usesCleartextTraffic="false"`; titreşim için `VIBRATE` |
 | Simge | `res/mipmap-*` (uyarlanabilir + legacy), kaynak `art/icon-512.png` |
 
 Web varlıkları güvenli bir özel kökenden sunulduğu için `localStorage` çalışır.
@@ -231,7 +252,7 @@ export KEY_ALIAS=upload
 
 Betik `npm run build` → `aapt2` → `javac`/`dx` → modül zip'i → `bundletool
 build-bundle` → imza → JAR imza doğrulaması → `bundletool validate` sırasını
-izler ve `android/build/Gokyuzu-Feneri-1.0.1.aab` üretir. `jarsigner` bu JDK'de
+izler ve `android/build/Gokyuzu-Feneri-1.0.2.aab` üretir. `jarsigner` bu JDK'de
 başarısız olursa `android/sign_aab.py` devreye girer; bu yol `KEY_PASS` ile
 `KEYSTORE_PASS`in aynı olmasını gerektirir. Üretim anahtarını depoya koyma.
 
@@ -242,10 +263,10 @@ için aynı modülden üretilen, **APK Signature Scheme v2/v3** ile imzalanmış
 evrensel APK teslim edilir:
 
 ```
-gokyuzu-feneri-1.0.1.apk
+gokyuzu-feneri-1.0.2.apk
 ```
 
-APK, AAB ile aynı paket adı/sürümü taşır (`com.gokyuzufeneri.game`, 1.0.1).
+APK, AAB ile aynı paket adı/sürümü taşır (`com.gokyuzufeneri.game`, 1.0.2).
 Android 7.0 ve üzeri (minSdk 24) cihazlara kurulabilir. Play Console'a AAB,
 telefon testi için APK kullanılmalıdır; ikisini aynı anahtarla imzala.
 

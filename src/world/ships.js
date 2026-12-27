@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { place, cylinderBetween, glowSprite } from "./parts.js";
-import { rand, clamp, TAU, seeded } from "../core/utils.js";
+import { rand, clamp, damp, TAU, seeded } from "../core/utils.js";
 
 /* ============================================================
    Hava gemileri: Posta Balonu, Bakır Zeplin, Cam Kurye,
@@ -896,6 +896,7 @@ export class ShipFleet {
       chargeTime: info.chargeTime || 2.5,
       removed: false,
       litTimer: 0,
+      litMix: 0,
       urgent: false,
       urgentTime: 0,
     };
@@ -953,9 +954,9 @@ export class ShipFleet {
     ship.charge = Math.max(0, Math.min(1, value));
     ship.ringMat.uniforms.uProgress.value = ship.charge;
     ship.ringMat.uniforms.uVisible.value = ship.delivered ? 0 : 1;
-    ship.haloBase = ship.delivered ? 0 : 0.02 + ship.charge * 0.2;
+    ship.haloBase = ship.delivered ? 0 : 0.02 + ship.charge * 0.32;
     ship.halo.material.opacity = ship.haloBase;
-    ship.halo.scale.setScalar(ship.info.ring * (0.7 + ship.charge * 0.5));
+    ship.halo.scale.setScalar(ship.info.ring * (0.66 + ship.charge * 0.72));
   }
 
   deliver(ship) {
@@ -983,11 +984,14 @@ export class ShipFleet {
     for (const ship of this.ships.slice()) this.remove(ship);
   }
 
-  update(dt, time) {
+  update(dt, time, lightPos = null) {
     // Geriye doğru gez: remove() diziden çıkarırken kare başına kopya gerekmesin.
     for (let index = this.ships.length - 1; index >= 0; index--) {
       const ship = this.ships[index];
       ship.age += dt;
+      // Işık vururken gövde canlanır: pervane hızlanır, gemi ışığa yatar.
+      const litOn = ship.inBeam || ship.litTimer > 0;
+      ship.litMix = damp(ship.litMix || 0, litOn ? 1 : 0, 7, dt);
       let speed = ship.speed;
       if (ship.slowTime > 0) {
         ship.slowTime = Math.max(0, ship.slowTime - dt);
@@ -1001,9 +1005,11 @@ export class ShipFleet {
         const e = k * k * (3 - 2 * k);
         ship.group.position.lerpVectors(ship.returnFrom, this.dockPoint, e);
         ship.group.position.y += Math.sin(Math.PI * k) * 2.1;
-        ship.group.scale.setScalar(Math.max(0.06, 1 - e * 0.88));
+        // iskeleye dönerken kısa bir "pat" büyümesi
+        const pop = 1 + Math.sin(Math.PI * clamp(k * 2.2, 0, 1)) * 0.18;
+        ship.group.scale.setScalar(Math.max(0.06, (1 - e * 0.88) * pop));
         ship.group.rotation.y += dt * 0.6;
-        for (const p of ship.propellers) p.rotation.z += dt * 18;
+        for (const p of ship.propellers) p.rotation.z += dt * (18 + ship.litMix * 22);
         if (k >= 1) this.remove(ship);
         continue;
       }
@@ -1011,13 +1017,15 @@ export class ShipFleet {
       ship.group.position.x += ship.dir * speed * dt;
       ship.group.position.y = ship.baseY + Math.sin(time * 0.72 + ship.phase) * 0.32;
 
-      // hafif yalpalama
-      ship.group.rotation.z = Math.sin(time * 0.9 + ship.phase) * 0.035;
-      ship.group.rotation.x = Math.sin(time * 0.6 + ship.phase * 1.4) * 0.025;
+      // hafif yalpalama + ışık altında gövdeyi ışığa yatırma
+      const litWobble = Math.sin(time * 4.6 + ship.phase) * 0.018 * ship.litMix;
+      const lightSide = lightPos ? clamp((lightPos.x - ship.group.position.x) / 9, -1, 1) : 0;
+      ship.group.rotation.z = Math.sin(time * 0.9 + ship.phase) * 0.035 + lightSide * 0.11 * ship.litMix + litWobble;
+      ship.group.rotation.x = Math.sin(time * 0.6 + ship.phase * 1.4) * 0.025 - 0.07 * ship.litMix;
       if (ship.dir < 0) ship.group.rotation.x *= -1;
 
-      // pervaneler ve balina yüzgeçleri
-      for (const p of ship.propellers) p.rotation.z += dt * 14;
+      // pervaneler ve balina yüzgeçleri (ışık vurunca hızlanır)
+      for (const p of ship.propellers) p.rotation.z += dt * (14 + ship.litMix * 34);
       for (const w of ship.wheels) w.rotation.z += dt * 4.2;
       if (ship.segments && ship.segments.length) {
         for (let i = 0; i < ship.segments.length; i++) {
@@ -1041,6 +1049,14 @@ export class ShipFleet {
       if (ship.tail) {
         const isDragon = ship.tail.name === "dragonTail";
         ship.tail.rotation.x = Math.sin(time * (isDragon ? 2.1 : 1.02) + ship.phase) * (isDragon ? 0.45 : 0.3);
+      }
+
+      // şarj arttıkça aura parlar ve hafifçe nabız atar
+      if (ship.halo && !ship.delivered) {
+        const pulse = 0.92 + Math.sin(time * 4.2 + ship.phase) * 0.08;
+        const base = (ship.haloBase ?? 0) + ship.litMix * 0.05;
+        ship.halo.material.opacity = base * pulse * (ship.ghost ? ship.fade : 1);
+        ship.halo.scale.setScalar(ship.info.ring * (0.66 + ship.charge * 0.72 + ship.litMix * 0.07));
       }
 
       // hayalet kalyonun sis içinden çıkışı

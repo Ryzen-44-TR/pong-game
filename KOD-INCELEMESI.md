@@ -17,7 +17,8 @@ Bu turda oyunun **ilk açılış deneyimi**, **Android uyumluluğu** ve **paketl
 - Çevrimdışı altının iki kez verilmesine yol açabilecek kayıt zaman damgası yarışı kapatıldı; uygulama arka plana geçerken kayıt zorlanıyor.
 - **Düşük FPS'te oyun başlamıyor gibi görünme** sorunu giderildi: kamera girişi simülasyon zamanına bağlıydı ve `dt` sınırı yüzünden yavaş cihazda onlarca saniye sürebiliyordu. Artık gerçek süreyle en fazla 1,6 saniye.
 - Oyun içi **SİNYAL / KALKAN / ULTİ** düğmeleri ekranın ortasından alt kenara, ortalanmış tek sıraya taşındı; mola ekranına ilerlemeyi kaydeden **Ana menüye dön** düğmesi eklendi.
-- **İmzalı ve doğrulanmış AAB** ve doğrudan kurulabilen **imzalı APK** üretildi: `com.gokyuzufeneri.game`, sürüm 1.0.1 (versionCode 2), minSdk 24, targetSdk 36.
+- Oynanış hissi turu: ışık takibi hızlandırıldı ve bırakınca süzülüyor; kamera dönüşü %50 arttı ve 0,5 sn gecikmeli geri dönüyor; nişan yardımı kademesiz; şarj affı 0,6 sn; boş gökyüzünde 0,5 sn'de gemi; kenarlarda yumuşak fren; gemi/akıncı animasyonları, teslimat parlaması, ısınan hüzme ve titreşim eklendi.
+- **İmzalı ve doğrulanmış AAB** ve doğrudan kurulabilen **imzalı APK** üretildi: `com.gokyuzufeneri.game`, sürüm 1.0.2 (versionCode 3), minSdk 24, targetSdk 36.
 
 **Kalan en önemli risk:** Paketleme ve imza doğrulaması otomatik araçlarla yapıldı; arayüz gerçek Chromium'da (WebGL, 390×844 / 360×640 / 844×390) üretim derlemesi üzerinden görsel olarak doğrulandı, ancak bu ortamda **gerçek Android cihaz/emülatör yok**. Yayından önce Play Console iç test kanalında en az bir gerçek cihazda WebGL2, çentikli ekran, geri tuşu ve arka plana alma senaryoları elle doğrulanmalı.
 
@@ -37,12 +38,12 @@ Bu turda oyunun **ilk açılış deneyimi**, **Android uyumluluğu** ve **paketl
 | 6 | **P1** | **Kapatıldı** | Android arka plana alınca JS kaydı garanti değildi; süreç öldürülürse son ilerleme kaybolabilirdi. | `src/game.js:280-289` görünürlük kaydı, `:130-132` `saveNow()`, `MainActivity.java:176-182` `onPause` köprüsü. |
 | 7 | **P1** | **Kapatıldı** | Eski Android WebView'lerde `?.` / `??` sözdizimi ve `100dvh` birimi sorun çıkarabiliyordu. | `vite.config.js:15-18` → `target: "es2018"`; `src/style.css:6-17, 39, 65-74` → `100vh` tabanı + `@supports (height: 100dvh)` yükseltmesi. |
 | 8 | **P1** | Açık | WebGL bağlam kaybı (`webglcontextlost`) için geri kazanım yok. GPU sürücüsü veya bellek baskısı canvas'ı kalıcı olarak dondurabilir. | `src/game.js` yalnızca `resize` ve `visibilitychange` dinliyor. Öneri: `webglcontextlost` olayında `preventDefault()` + sahneyi yeniden kur veya kontrollü `location.reload()`; kullanıcıya bilgi ver. |
-| 9 | **P2** | Açık | `Game` sınıfı 1732 satıra ve 52 olay dinleyicisine ulaştı; tek sorumluluk sınırı zayıf. | `src/game.js:37`, `:1411` `_bindEvents`. Öneri: `InputController`, `BootSequence`, `ScreenRouter` ayrı modüllere; `dispose()` ile dinleyici temizliği. |
+| 9 | **P2** | Açık | `Game` sınıfı 1757 satıra ve 53 olay dinleyicisine ulaştı; tek sorumluluk sınırı zayıf. | `src/game.js:37`, `:1435` `_bindEvents`. Öneri: `InputController`, `BootSequence`, `ScreenRouter` ayrı modüllere; `dispose()` ile dinleyici temizliği. |
 | 10 | **P2** | Açık | `innerHTML` ile üretilen 12 arayüz parçası var. Bugün veriler sabit tablolardan/sayılardan geliyor; yine de şablon enjeksiyonuna açık bir yüzey. | `src/ui.js:133, 137, 146, 167, 253, 270, 704, 734, 762, 807, 809, 907`. Öneri: `document.createElement` + `textContent` yardımcıları veya `<template>`; en azından tek bir `escapeHtml()` noktası. |
 | 11 | **P2** | Açık | Otomatik testler depoda değil; jsdom koşumları `/tmp/browsertest` altında kaldı. CI'da tekrarlanamıyor. | Öneri: `tests/` altına Vitest + jsdom; kritik akışlar için Playwright (gerçek WebGL için Chromium). `package.json` içine `test` betiği. |
 | 12 | **P2** | Açık | Bozuk kayıt sessizce siliniyor; kullanıcı ilerlemesini kaybettiğini yalnızca konsoldan görebilir. | `src/core/save.js:158-166`. Öneri: ham JSON'u `...-bozuk` anahtarına yedekle ve ilk açılışta nazik bir bildirim göster. |
 | 13 | **P2** | Açık | `resetProgress()` tarayıcı `window.confirm` kutusuna bağlı; Android WebView'de görsel olarak tutarsız. | `src/game.js:1334-1339`. Öneri: mevcut modal diliyle özel onay ekranı. |
-| 14 | **P3** | Açık | `style.css` 2958 satır ve eski ekranlardan kalan yinelenen kurallar içeriyor. | Yeni yükleme kuralları EOF'ta değil, ilgili bölümde; yine de ölü `.overlay`/`.screen` kuralları temizlenmeli. |
+| 14 | **P3** | Açık | `style.css` 2957 satır ve eski ekranlardan kalan yinelenen kurallar içeriyor. | Yeni yükleme kuralları EOF'ta değil, ilgili bölümde; yine de ölü `.overlay`/`.screen` kuralları temizlenmeli. |
 | 15 | **P3** | Açık | `save.js` modül düzeyinde tek `pending`/`pendingTimer` tutuyor; aynı sayfada birden fazla `Game` örneği olursa yarışır. | `src/core/save.js:169-189`. Tek örnekli üretimde sorun değil; test/hot-reload için `WeakMap<state, timer>` daha güvenli. |
 
 ---
@@ -120,16 +121,17 @@ window.__gokyuzuBack(); // "handled" | "exit"
 | Alan | Değer |
 | --- | --- |
 | Paket adı | `com.gokyuzufeneri.game` |
-| Sürüm | `1.0.1` / versionCode `2` |
+| Sürüm | `1.0.2` / versionCode `3` |
 | Min SDK | `24` (Android 7.0) |
 | Hedef SDK | `36` (Android 16) |
 | Yönlendirme | `portrait`, `singleTask` |
+| İzin | Yalnızca `android.permission.VIBRATE` (normal izin; ağ izni yok) |
 | İmza | Upload anahtarı, RSA 2048; JAR özetleri SHA-256, sertifika SHA384withRSA |
-| AAB boyutu | **1.259.845 bayt (≈1,2 MiB)** |
-| APK boyutu | **1.264.561 bayt (≈1,2 MiB)** |
+| AAB boyutu | **1.261.556 bayt (≈1,2 MiB)** |
+| APK boyutu | **1.268.657 bayt (≈1,2 MiB)** |
 | Giriş sayısı | **36** |
-| AAB SHA-256 | `ceaa3677fdaa5278ebf8a9fbad81df4fc9db6e33f3b32814b18e9e74a71d153d` |
-| APK SHA-256 | `e8315c90398390a290cec3d422e1b135b79cdafea6f90dca924b699379e82ee4` |
+| AAB SHA-256 | `755645c4bf29ed3f7933bb155289ab319c71b475beb6b1ba8babae093343b33e` |
+| APK SHA-256 | `277000d0c74884e4c6bf84faddd7c4d7d2e91ff6caff54c431905ae08f1d115f` |
 
 **Doğrulamalar:**
 
@@ -164,7 +166,24 @@ window.__gokyuzuBack(); // "handled" | "exit"
 
 ---
 
-## 5. Performans notları
+## 5. Oynanış hissi
+
+| Konu | Uygulama | Kanıt |
+| --- | --- | --- |
+| Işık ağırlığı | Sürüklerken takip 9 → **13,5**; bırakınca 0,5 sn süren, hızla sönümlenen süzülme; 90 ms'den eski harekette süzülme yok. | `src/world/beam.js:407-422, 457-472` |
+| Kamera | Işık eğilmesi ×1,5 (az 0,13→0,195, yükseklik 0,055→0,0825, roll 0,055→0,0825); parmak kalkınca `tiltHold = 0.5`. | `src/world/scene.js:594-599, 752-762` |
+| Nişan yardımı | 0,18 rad sabit eşik ve 0,45 sabit çekim yerine 0,30 rad içinde smoothstep ile 0→0,6 artan çekim. | `src/world/beam.js:474-501` |
+| Şarj kaybı | Işık ayrılınca af süresi 0,25 → **0,6 sn** (`LIT_GRACE`); ana, yay, aurora ve ayna hedeflerinde ortak. | `src/game/play.js:37, 887, 918, 931, 959` |
+| Boş gökyüzü | Görünür gemi yoksa zamanlayıcı en fazla 0,5 sn'ye indirilir; normal aralık 2,5–4 sn, fırtınada 1,5–2,7 sn. | `src/game/play.js:676-701` |
+| Kenar freni | `softAimStep`: kenara kalan boşluk kadar adım kısalır ve 0,12–1 arası faktörle yavaşlar; ±1,15 yaw / −0,2…0,9 pitch. | `src/world/beam.js:12-22, 424-441` |
+| Gemiler | Işık altında pervane 14 → 48 rad/s, gövde ışığa yatıyor, şarjla aura büyüyüp nabız atıyor; dönüşte %18 "pat" büyümesi. | `src/world/ships.js:993-1059` |
+| Akıncılar | Varışta geniş daire süzülmesi; ışık altında `evade`/`dodge` ile yana kaçış, yatış ve hızlanan pervane. | `src/world/raiders.js:309-310, 406-439` |
+| Teslimat | Ada pencerelerinde `pulseWindows`, hüzme sıcaklığı `setWarmth(combo/9)`; teslimat ve hasar titreşimi. | `src/game/play.js:995, 1044`; `src/world/island.js:984-1012` |
+| Titreşim | `src/core/haptics.js`; teslimat **12 ms**, hasar **26/28/46 ms**; ayarlardan kapatılabilir ve kayda yazılır; Android `VIBRATE` izni. | `src/game.js:688, 890, 1347-1360`; `src/ui.js:548-552`; `src/core/save.js:45, 78` |
+
+Tüm yeni animasyonlar kare başına nesne üretmiyor: hüzme sıcaklığı yalnızca değişince renk kopyalıyor, gemi/akıncı konumları mevcut vektörlerle güncelleniyor.
+
+## 6. Performans notları
 
 | Değişiklik | Dosya | Kazanç |
 | --- | --- | --- |
@@ -180,13 +199,14 @@ window.__gokyuzuBack(); // "handled" | "exit"
 
 ---
 
-## 6. Test ve doğrulama özeti
+## 7. Test ve doğrulama özeti
 
 ### Geçenler
 
 - `loading.mjs` — yükleme durumları, aria, hata/retry.
 - `ui4.mjs`, `logic.mjs`, `save3.mjs`, `daily.mjs`, `migrate.mjs`, `settings.mjs`, `uihit2.mjs`, `features.mjs` — jsdom regresyonları.
 - Chromium (SwiftShader) üretim önizlemesi — SİNYAL/KALKAN/ULTİ alt sırası üç farklı ekranda ortalanmış, koşum halkaları 70–72 px; mola → **Ana menüye dön** → başlık ve yeniden oyun akışı; konsol hatası yok.
+- Chromium oynanış hissi testi — kamera 0,5 sn tutuşu, süzülme ve 0,3 sn sonunda hedefe dönüş, kenar adımlarının 0,052 → 0,004 rad'a küçülmesi, boş gökyüzünde 0,5 sn spawn, 0,6 sn şarj affı, pencere parlaması, gemi `litMix`, akıncı `dodge`, 12 ms/26-28-46 ms titreşim desenleri ve ayarın kayda yazılması doğrulandı.
 - `npm run build` — temiz.
 - `android/build.sh` — temiz, AAB üretildi.
 - `VerifyJar`, `keytool`, `openssl smime -verify`, `bundletool validate`, `aapt2 dump badging`.
@@ -199,14 +219,15 @@ window.__gokyuzuBack(); // "handled" | "exit"
 
 ---
 
-## 7. Yayın öncesi kontrol listesi
+## 8. Yayın öncesi kontrol listesi
 
 1. Play Console'da **uygulama imzalama** ve yükleme anahtarı olarak `gokyuzu-upload.keystore` kullan.
-2. İç test kanalına `gokyuzu-feneri-1.0.1.aab` yükle; en az bir gerçek cihazda:
+2. İç test kanalına `gokyuzu-feneri-1.0.2.aab` yükle; en az bir gerçek cihazda:
    - WebGL2 sahnesi ve yükleme perdesi,
    - çentikli ekran güvenli alanı,
    - Android geri tuşu (başlık → çıkış, oyun → duraklat, ayarlar → kapat),
    - arka plana alıp geri dönüşte kayıt,
+   - titreşim (teslimat hafif, hasar güçlü) ve ayarlardan kapatma,
    - 9:16 ve geniş ekran yerleşimi.
 3. Mağaza girişi: Türkçe açıklama, ekran görüntüleri, 512×512 ikon (`android/art/icon-512.png`), özellik grafiği.
 4. Gizlilik politikası ve Veri Güvenliği formu: uygulama **ağ erişimi ve kullanıcı verisi toplamıyor**; yalnızca cihazda `localStorage` kullanıyor.
@@ -215,20 +236,25 @@ window.__gokyuzuBack(); // "handled" | "exit"
 
 ---
 
-## 8. Dosya haritası (bu turda dokunulanlar)
+## 9. Dosya haritası (bu turda dokunulanlar)
 
 | Dosya | Değişiklik |
 | --- | --- |
 | `index.html` | Tam ekran yükleme perdesi, ilerleme çubuğu, ipucu, retry. |
 | `src/style.css` | Yükleme sahnesi, aurora/bulut/fener animasyonları, reduced-motion. |
 | `src/ui.js` | `loadingProgress`, `loadingError`, `hideLoading`, retry bağlantısı. |
-| `src/game.js` | Boot ilerlemesi, hata yakalama, çevrimdışı kayıt, görünürlük kaydı, `saveNow`, `handleBack`. |
+| `src/game.js` | Boot ilerlemesi, hata yakalama, çevrimdışı kayıt, görünürlük kaydı, `saveNow`, `handleBack`, `quitToMenu`, titreşim olayları/ayarı. |
 | `src/main.js` | `__gokyuzu`, `__gokyuzuBack`, `__gokyuzuSave` köprüleri. |
-| `src/world/scene.js` | Huzme hedefi/ada bağlamı yeniden kullanımı. |
+| `src/world/scene.js` | Huzme hedefi/ada bağlamı yeniden kullanımı; kamera tutuşu ve pencere parlaması köprüsü. |
+| `src/world/beam.js` | Sürükleme süzülmesi, yumuşak kenarlar, kademeli nişan yardımı, ısınan hüzme. |
+| `src/world/ships.js` | Işık altında pervane/gövde/aura tepkisi ve teslimat "pat"ı. |
+| `src/world/raiders.js` | Süzülme dairesi ve ışık altında kaçınma manevrası. |
+| `src/world/island.js` | Teslimatta pencere parlaması. |
+| `src/core/haptics.js` | Vibration API sarmalayıcısı. |
 | `src/world/raiders.js` | `appendAimTargets`, geriye dönüş. |
 | `src/world/ships.js` | Geriye dönüşlü güncelleme. |
 | `src/world/beam.js` | Yeniden kullanılan aim vektörleri, ölü/ayrılan hedef atlama. |
-| `src/game/play.js` | Modül düzeyi parçacık renkleri. |
+| `src/game/play.js` | Modül düzeyi parçacık renkleri; şarj affı, boş gökyüzü spawn'ı, teslimat ısısı/parlaması. |
 | `vite.config.js` | `target: "es2018"`. |
 | `android/AndroidManifest.xml` | targetSdk 36, oyun kategorisi, dikey, cleartext kapalı. |
 | `android/src/.../MainActivity.java` | API 36, öngörülü geri tuşu, `onPause` kaydı, asset sunucusu. |
@@ -242,8 +268,8 @@ window.__gokyuzuBack(); // "handled" | "exit"
 
 ### Ek: AAB ve anahtar yolları
 
-- AAB (Play): `/home/user/Downloads/gokyuzu-feneri-1.0.1.aab`
-- APK (doğrudan kurulum): `/home/user/Downloads/gokyuzu-feneri-1.0.1.apk`
+- AAB (Play): `/home/user/Downloads/gokyuzu-feneri-1.0.2.aab`
+- APK (doğrudan kurulum): `/home/user/Downloads/gokyuzu-feneri-1.0.2.apk`
 - Keystore: `/home/user/Downloads/gokyuzu-upload.keystore`
 - Parola/parmak izi notu: `/home/user/Downloads/gokyuzu-feneri-imza-bilgileri.txt`
 

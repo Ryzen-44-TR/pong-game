@@ -34,6 +34,7 @@ export const ULT_START = 0.55;
 export const ULT_DELIVER = 0.16;
 export const ULT_RAIDER = 0.08;
 export const ULT_CRIT = 0.012;
+export const LIT_GRACE = 0.6;
 
 export class PlaySession {
   constructor({ world, state, audio, callbacks }) {
@@ -114,6 +115,7 @@ export class PlaySession {
     this.bossSpawned = false;
     this.world.raiders?.clear?.();
     this.world.beam.setSignal?.(false);
+    this.world.beam.setWarmth?.(0);
     this.world.setShield?.(false);
   }
 
@@ -571,6 +573,7 @@ export class PlaySession {
     if (this.comboTimer <= 0) {
       this.combo = 0;
       this.comboTimer = 0;
+      this.world.beam.setWarmth?.(0);
     }
   }
 
@@ -667,12 +670,22 @@ export class PlaySession {
     const previous = this.combo;
     this.combo = 0;
     this.comboTimer = 0;
+    this.world.beam.setWarmth?.(0);
     return previous;
   }
 
   _updateSpawning(dt) {
     const maxShips = this.stormStarted ? 4 : 3;
-    const alive = this.world.fleet.ships.reduce((n, s) => n + (s.delivered ? 0 : 1), 0);
+    const ships = this.world.fleet.ships;
+    let alive = 0;
+    let onScreen = false;
+    for (const s of ships) {
+      if (s.delivered || s.removed) continue;
+      alive += 1;
+      if (!s.leaving) onScreen = true;
+    }
+    // Gökyüzü bomboşsa uzun bekleme can sıkıyor: yarım saniyede yeni gemi.
+    if (!onScreen && this.spawnTimer > 0.5) this.spawnTimer = 0.5;
     this.spawnTimer -= dt;
     if (alive >= maxShips || this.spawnTimer > 0) return;
 
@@ -684,7 +697,7 @@ export class PlaySession {
       type = randomShipType(this.info.pool);
     }
     this.spawnShip(type);
-    this.spawnTimer = this.stormStarted ? rand(1.5, 2.7) : rand(2.5, 4.1);
+    this.spawnTimer = this.stormStarted ? rand(1.5, 2.7) : rand(2.5, 4.0);
   }
 
   spawnShip(type) {
@@ -795,6 +808,7 @@ export class PlaySession {
       if (raider) {
         this.raiderHitAcc = 0.1;
         const dmg = 5.2 * this.mods.beamPower * (this.mods.damage || 1) * light.power * (this.signalTime > 0 ? 1.4 : 1) * stunMul;
+        raider.evade = 0.85;
         const killed = this.world.raiders.damage(raider, dmg);
         this._center.copy(raider.group.position);
         this._center.y += 0.35;
@@ -870,7 +884,7 @@ export class PlaySession {
       if (ship === primary) {
         lit = true;
         ship.charge = Math.min(1, ship.charge + rateFor(ship) * dt);
-        ship.litTimer = 0.25;
+        ship.litTimer = LIT_GRACE;
         this.world.fleet.setCharge(ship, ship.charge);
         if (ship.nextChime === undefined) ship.nextChime = 0.02;
         if (ship.charge >= ship.nextChime) {
@@ -901,7 +915,7 @@ export class PlaySession {
       }
       if (arc) {
         arc.charge = Math.min(1, arc.charge + rateFor(arc) * dt * 0.5);
-        arc.litTimer = 0.15;
+        arc.litTimer = LIT_GRACE;
         this.world.fleet.setCharge(arc, arc.charge);
         if (arc.charge >= 1) this._deliver(arc);
       }
@@ -914,7 +928,7 @@ export class PlaySession {
         if (ship === primary || ship.delivered || ship.removed || !ship.inBeam) continue;
         if (split >= 2) break;
         ship.charge = Math.min(1, ship.charge + rateFor(ship) * dt * 0.55);
-        ship.litTimer = 0.15;
+        ship.litTimer = LIT_GRACE;
         this.world.fleet.setCharge(ship, ship.charge);
         if (ship.charge >= 1) this._deliver(ship);
         split++;
@@ -942,7 +956,7 @@ export class PlaySession {
         this._center.y += target.centerY;
         this.mirrorPos.copy(this._center);
         target.charge = Math.min(1, target.charge + rateFor(target) * dt * mods.mirrorRate);
-        target.litTimer = 0.2;
+        target.litTimer = LIT_GRACE;
         this.world.fleet.setCharge(target, target.charge);
         if (target.charge >= 1) this._deliver(target);
       }
@@ -978,6 +992,7 @@ export class PlaySession {
     const combo = Math.min(9, this.combo + 1);
     this.combo = combo;
     this.comboTimer = COMBO_TIME;
+    this.world.beam.setWarmth?.(clamp(combo / 9, 0, 1));
     this.bestComboThisLevel = Math.max(this.bestComboThisLevel, combo);
     this.state.bestCombo = Math.max(this.state.bestCombo || 0, combo);
     const comboMult = 1 + (combo - 1) * 0.08;
@@ -1026,6 +1041,7 @@ export class PlaySession {
     }
 
     this.world.fleet.deliver(ship);
+    this.world.pulseWindows?.(1);
     this.delivered += 1;
     this.audio.bell();
     if (stars > 0) this.audio.star();

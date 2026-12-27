@@ -16,6 +16,7 @@ import {
   lanternUpgradeCost, ensureLanternState,
 } from "./game/lighthouses.js";
 import { clamp, formatNumber, rand } from "./core/utils.js";
+import { pulse } from "./core/haptics.js";
 
 const THEME_META = {
   sunset: { id: "sunset", name: "Sıcak Gün Batımı", icon: "sunset" },
@@ -303,6 +304,9 @@ export class Game {
   showTitle() {
     this.mode = "title";
     this.appScreen = "menu";
+    this.pointerId = null;
+    this.dragging = false;
+    this.world?.setDragging(false);
     this.pendingLevelResult = null;
     this.currentResult = null;
     this.ui.hideHUD();
@@ -335,6 +339,7 @@ export class Game {
     this.world.sparks.clear();
     this.world.steam.clear();
     this.world.beam.resetAim(true);
+    this.world.beam.setWarmth?.(0);
     this.world.cam.intro.active = false;
     this.world.mirrorBeam.active = false;
     this.ui.setWeather(THEME_META[this.info.weather]);
@@ -680,6 +685,7 @@ export class Game {
     }
     this.ui.setCoins(this.state.coins);
     this.ui.setStars(this.state.stars);
+    this.haptic(12);
     if (!this.info.isStorm) this.ui.setProgress(this.play.delivered, this.play.required);
     this.ui.updateUpgrades(this.state);
     saveState(this.state);
@@ -881,6 +887,7 @@ export class Game {
     this.ui.flashShield?.();
     this.ui.damageFloat(this.lighthouseDamageScreen(), `-${Math.round(dmg)}`, "hurt");
     this.audio.hullHit?.();
+    this.haptic([26, 28, 46]);
   }
 
   onLighthouseDown() {
@@ -1141,6 +1148,9 @@ export class Game {
   openPause() {
     if (this.mode !== "playing") return;
     this.mode = "paused";
+    this.pointerId = null;
+    this.dragging = false;
+    this.world.setDragging(false);
     this.ui.hideHint();
     this.world.clearFlash();
     this.ui.setFlash(0);
@@ -1334,6 +1344,20 @@ export class Game {
     saveState(this.state);
   }
 
+  haptic(pattern) {
+    if (this.state?.haptics === false) return;
+    pulse(pattern);
+  }
+
+  toggleHaptics() {
+    this.state.haptics = this.state.haptics === false;
+    this.ui.setHaptics(this.state.haptics);
+    this.ui.toast(this.state.haptics ? "Titreşim açık" : "Titreşim kapalı", "");
+    if (this.state.haptics) this.haptic(14);
+    saveState(this.state);
+    this.audio.click();
+  }
+
   toggleReducedMotion() {
     this.state.reduceMotion = !this.state.reduceMotion;
     this.world?.setReducedMotion(this.state.reduceMotion);
@@ -1416,6 +1440,7 @@ export class Game {
     ui.el.setSoundBtn?.addEventListener("click", () => this.toggleSound());
     ui.el.setQualityBtn?.addEventListener("click", () => this.toggleQuality());
     ui.el.setMotionBtn?.addEventListener("click", () => this.toggleReducedMotion());
+    ui.el.setHapticsBtn?.addEventListener("click", () => this.toggleHaptics());
     ui.el.setResetBtn?.addEventListener("click", () => this.resetProgress());
     ui.el.ultBtn?.addEventListener("click", () => this.activateUltimate());
     ui.el.resultContinue?.addEventListener("click", () => this.continueLevelResult());

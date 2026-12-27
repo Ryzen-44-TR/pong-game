@@ -43,7 +43,7 @@ export class UI {
       "lhEquip", "lhUpgrade", "levelPath", "levelsPlayBtn", "levelsScroll",
       "chapterKicker", "chapterTitle", "damageLayer", "shieldFlash",
       "settingsBtn", "settingsOverlay", "closeSettings", "setSoundBtn", "setSoundLabel", "setQualityBtn", "setQualityLabel", "setResetBtn",
-      "setMotionBtn", "setMotionLabel", "ultBtn", "ultBar", "ultLabel", "ultIcon",
+      "setMotionBtn", "setMotionLabel", "setHapticsBtn", "setHapticsLabel", "ultBtn", "ultBar", "ultLabel", "ultIcon",
       "stormLine", "stormLineBar", "stormLineTime", "levelResult", "resultTitle",
       "resultStars", "resultSub", "resultGoals", "resultContinue", "lhCollection", "lhUlt",
       "chapterGoals",
@@ -545,6 +545,12 @@ export class UI {
     this.el.setMotionBtn?.setAttribute("aria-pressed", active ? "true" : "false");
   }
 
+  setHaptics(enabled) {
+    const on = enabled !== false;
+    if (this.el.setHapticsLabel) setText(this.el.setHapticsLabel, `Titreşim: ${on ? "Açık" : "Kapalı"}`);
+    this.el.setHapticsBtn?.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
   setDaily(daily) {
     const chip = this.el.dailyChip;
     if (!chip) return;
@@ -610,6 +616,7 @@ export class UI {
     this.setMuted(state.muted);
     this.setQualityLabel(state.quality);
     this.setReducedMotion(state.reduceMotion);
+    this.setHaptics(state.haptics);
     this.el.screenTop?.classList.add("hidden");
     this.el.bottomNav?.classList.add("hidden");
     this.el.settingsOverlay?.classList.remove("hidden");

@@ -279,6 +279,7 @@ export class World {
       shake: 0,
       shakePhase: rand(0, 10),
       intro: { active: false, t: 0, duration: 1.5, fromAz: -0.72 },
+      tiltHold: 0,
       idle: true,
     };
     this.camBase = {
@@ -537,6 +538,11 @@ export class World {
     this.shieldFlash = 1;
   }
 
+  /** Teslimat anında adanın pencerelerini bir an parlatır. */
+  pulseWindows(strength = 1) {
+    this.island?.pulseWindows?.(strength);
+  }
+
   toggleCameraMode() {
     this.setCameraMode(this.cam.mode === "wide" ? "close" : "wide");
     return this.cam.mode;
@@ -585,7 +591,11 @@ export class World {
   }
 
   setDragging(dragging) {
-    this.dragging = Boolean(dragging);
+    const on = Boolean(dragging);
+    // Parmağı kaldırınca kamera yarım saniye daha ışığı izler, sonra döner.
+    if (!on && this.dragging) this.cam.tiltHold = 0.5;
+    this.dragging = on;
+    this.beam?.setInputActive(on);
   }
 
   setStorm(active) {
@@ -737,13 +747,14 @@ export class World {
       idleElev = Math.sin(time * 0.05 + 1.3) * 0.02;
     }
 
-    // ışık huzmesine göre en fazla ~8° eğilme
+    // ışık huzmesine göre en fazla ~12° eğilme; bırakınca 0,5 sn bekle
     const yawRatio = clamp(this.beam.yaw / 1.15, -1, 1);
     const pitchRatio = clamp((this.beam.pitch - 0.08) / 0.5, -1, 1);
-    const tiltScale = this.dragging ? 1 : 0;
-    const targetTiltAz = yawRatio * 0.13 * tiltScale;
-    const targetTiltElev = -pitchRatio * 0.055 * tiltScale;
-    const targetRoll = -yawRatio * 0.055 * tiltScale;
+    cam.tiltHold = Math.max(0, (cam.tiltHold || 0) - dt);
+    const tiltScale = this.dragging || cam.tiltHold > 0 ? 1 : 0;
+    const targetTiltAz = yawRatio * 0.195 * tiltScale;
+    const targetTiltElev = -pitchRatio * 0.0825 * tiltScale;
+    const targetRoll = -yawRatio * 0.0825 * tiltScale;
     cam.tiltAz = damp(cam.tiltAz, targetTiltAz, 2.2, dt);
     cam.tiltElev = damp(cam.tiltElev, targetTiltElev, 2.2, dt);
     cam.roll = damp(cam.roll, targetRoll, 2.2, dt);
@@ -908,7 +919,7 @@ export class World {
       this.mirrorBeam.active = false;
     }
 
-    this.fleet.update(dt, time);
+    this.fleet.update(dt, time, this.beam.origin);
     this.raiders.update(dt, time);
     this._updateShield(dt, time);
     this.sparks.update(dt);

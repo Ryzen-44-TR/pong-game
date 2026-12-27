@@ -42,6 +42,7 @@ export function defaultState() {
     camera: "wide",
     tutorialSeen: false,
     reduceMotion: false,
+    haptics: true,
     levelStars: {},
     lanterns: {
       unlocked: [DEFAULT_LANTERN],
@@ -74,6 +75,7 @@ function sanitize(raw) {
   out.camera = raw.camera === "close" ? "close" : "wide";
   out.tutorialSeen = Boolean(raw.tutorialSeen);
   out.reduceMotion = raw.reduceMotion === true;
+  out.haptics = raw.haptics !== false;
   out.lightMode = raw.lightMode === "focus" ? "focus" : "wide";
   out.bestCombo = num(raw.bestCombo, 0, 0, 999);
   out.codex = { ...base.codex };
